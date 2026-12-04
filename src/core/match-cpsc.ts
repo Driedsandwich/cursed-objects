@@ -15,6 +15,20 @@ function isSignificant(token: string): boolean {
   return token.length >= 3 && !STOP_WORDS.has(token);
 }
 
+/**
+ * The item's head noun: its last significant token in the order the user typed it
+ * ("infant crib" -> "crib", "portable space heater" -> "heater").
+ * normalise() sorts tokens, so the order is taken from the raw name.
+ */
+function headNoun(name: string): string | undefined {
+  const tokens = name
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .split(/\s+/)
+    .filter(isSignificant);
+  return tokens[tokens.length - 1];
+}
+
 export function matchCpsc(items: UserItem[], recalls: RecallRecord[]): RecallMatch[] {
   const cpscRecalls = recalls.filter(r => r.source === 'cpsc');
   const results: RecallMatch[] = [];
@@ -24,6 +38,7 @@ export function matchCpsc(items: UserItem[], recalls: RecallRecord[]): RecallMat
 
     const itemTokens = normalise(item.name);
     const itemSet = new Set(itemTokens);
+    const head = headNoun(item.name);
 
     for (const recall of cpscRecalls) {
       let confidence: Confidence | null = null;
@@ -50,18 +65,17 @@ export function matchCpsc(items: UserItem[], recalls: RecallRecord[]): RecallMat
         }
       }
 
-      // 3. At least one significant shared token with title or productNames → check
-      if (confidence === null) {
-        const titleTokens = normalise(recall.title);
+      // 3. The item's head noun appears in the title or a productName → check.
+      //    (Any shared token was too loose on real data: "infant" alone matched
+      //    hundreds of unrelated infant products. Changed 2026-12-04.)
+      if (confidence === null && head !== undefined) {
+        const titleTokens = new Set(normalise(recall.title));
         const productTokenSets = (recall.productNames ?? []).map(n => new Set(normalise(n)));
 
-        const hasSharedSignificant =
-          titleTokens.some(t => isSignificant(t) && itemSet.has(t)) ||
-          productTokenSets.some(ps =>
-            [...ps].some(t => isSignificant(t) && itemSet.has(t)),
-          );
+        const sharesHeadNoun =
+          titleTokens.has(head) || productTokenSets.some(ps => ps.has(head));
 
-        if (hasSharedSignificant) {
+        if (sharesHeadNoun) {
           confidence = 'check';
         }
       }

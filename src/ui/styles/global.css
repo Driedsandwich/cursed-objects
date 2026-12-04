@@ -1,0 +1,73 @@
+@import './tokens.css';
+
+/* Cinzel from @fontsource/cinzel */
+@import '@fontsource/cinzel/400.css';
+@import '@fontsource/cinzel/700.css';
+
+/* Reset */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background-color: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+a {
+  color: var(--accent-moon);
+  text-decoration: underline;
+}
+
+a:hover {
+  color: var(--accent-spectral);
+}
+
+button {
+  font-family: var(--font-body);
+  cursor: pointer;
+}
+
+ul {
+  list-style: none;
+}
+
+/* Focus ring */
+:focus-visible {
+  outline: 2px solid var(--accent-moon);
+  outline-offset: 2px;
+}
+
+/* Ghost float animation */
+@keyframes ghost-float {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-6px); }
+}
+
+.ghost {
+  animation: ghost-float 3s ease-in-out infinite;
+}
+
+.ghost[data-exorcised="true"] {
+  transition: var(--transition-ghost);
+  opacity: 0;
+}

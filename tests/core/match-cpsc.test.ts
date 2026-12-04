@@ -55,6 +55,23 @@ describe('matchCpsc — unit tests', () => {
     expect(matches[0]!.confidence).toBe('check');
   });
 
+  it('shared adjective only (not the head noun) → no match', () => {
+    const item = makeItem({ name: 'infant crib' });
+    const recall = makeRecall({
+      title: 'infant bouncers recalled due to risk of collapse',
+      productNames: ['infant bouncer'],
+    });
+    expect(matchCpsc([item], [recall])).toHaveLength(0);
+  });
+
+  it('head noun shared with the title → check', () => {
+    const item = makeItem({ name: 'portable space heater' });
+    const recall = makeRecall({ title: 'electric heater recalled due to fire hazard', productNames: [] });
+    const matches = matchCpsc([item], [recall]);
+    expect(matches).toHaveLength(1);
+    expect(matches[0]!.confidence).toBe('check');
+  });
+
   it('no overlap → no match', () => {
     const item = makeItem({ name: 'electric kettle' });
     const recall = makeRecall({

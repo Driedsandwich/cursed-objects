@@ -1,4 +1,5 @@
 import type { RecallRecord, RemedyOption } from '../core/types.js';
+import { REMEDY_OPTIONS } from '../core/types.js';
 import { classifySeverity } from '../core/severity.js';
 import { NormalisationError } from './errors.js';
 
@@ -83,7 +84,7 @@ export function normaliseCpsc(raw: unknown): RecallRecord {
     : [];
   const remedyOptions: RemedyOption[] = remedyOptionsRaw
     .map(o => o['Option'])
-    .filter((v): v is RemedyOption => typeof v === 'string' && v !== '');
+    .filter((v): v is RemedyOption => typeof v === 'string' && (REMEDY_OPTIONS as readonly string[]).includes(v));
 
   // Products
   const products = Array.isArray(r['Products'])

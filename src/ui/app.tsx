@@ -1,0 +1,129 @@
+import React, { useState, useEffect } from 'react';
+import { useAppState } from './hooks/use-app-state';
+import { useMatches } from './hooks/use-matches';
+import { HauntedHouse } from './components/house/haunted-house';
+import { DetailPanel } from './components/panels/detail-panel';
+import { ExorcisedList } from './components/panels/exorcised-list';
+import { MatchList } from './components/match-list';
+import { SummaryBar } from './components/summary-bar';
+import { Disclaimer } from './components/disclaimer';
+import { LiveRefreshButton } from './components/live-refresh-button';
+import { AddItemForm } from './components/forms/add-item-form';
+import { CsvUpload } from './components/forms/csv-upload';
+import { VehicleForm } from './components/forms/vehicle-form';
+import { CarSeatForm } from './components/forms/car-seat-form';
+import { DEMO_ITEMS, getDemoRoomAssignments } from './lib/demo-data';
+import { topMatchPerItem } from './lib/top-matches';
+import type { RecallMatch, RecallRecord } from '../../src/core/types';
+import type { Room, RoomAssignment } from './lib/storage';
+
+export default function App() {
+  const { state, addItem, addItems, exorcise, tickStep, untickStep, resetState, mergeRecords } = useAppState();
+  const [selectedMatch, setSelectedMatch] = useState<RecallMatch | null>(null);
+
+  const allRecords: RecallRecord[] = [
+    ...(state.snapshot.cpsc ?? []),
+    ...(state.snapshot.nhtsa ?? []),
+  ];
+
+  const allMatches = useMatches(state.items, allRecords, state.exorcised);
+  // One ghost per item: the most severe notice. The rest are counted, not drawn.
+  const { top: matches, counts: noticeCounts } = topMatchPerItem(allMatches);
+
+  // Listen for live records merged from LiveRefreshButton
+  useEffect(() => {
+    function handleLiveMerge(e: Event) {
+      const { source, records } = (e as CustomEvent<{ source: 'cpsc' | 'nhtsa'; records: RecallRecord[] }>).detail;
+      mergeRecords(source, records);
+    }
+    window.addEventListener('live-records-merged', handleLiveMerge);
+    return () => window.removeEventListener('live-records-merged', handleLiveMerge);
+  }, [mergeRecords]);
+
+  function handleLoadDemo() {
+    const demoUserItems = DEMO_ITEMS.map(({ room: _room, ...item }) => item);
+    addItems(demoUserItems, getDemoRoomAssignments());
+  }
+
+  function handleAddItem(item: Parameters<typeof addItem>[0], room: Room) {
+    addItem(item, room);
+  }
+
+  function handleAddItems(items: Parameters<typeof addItems>[0], rooms: RoomAssignment[]) {
+    addItems(items, rooms);
+  }
+
+  return (
+    <div className="app">
+      <header className="app-header">
+        <h1 className="app-title">Cursed Objects</h1>
+        <p className="app-subtitle">Check your household belongings against US recall data</p>
+      </header>
+
+      <Disclaimer />
+
+      <div className="app-controls">
+        <button className="btn btn-secondary" onClick={handleLoadDemo}>
+          Load demo home
+        </button>
+        <button className="btn btn-danger" onClick={resetState}>
+          Reset
+        </button>
+        <LiveRefreshButton
+          items={state.items}
+          liveStatus={state.liveStatus}
+          onMerge={handleAddItems}
+        />
+      </div>
+
+      <SummaryBar matches={matches} tickedSteps={state.tickedSteps} />
+
+      <HauntedHouse
+        matches={matches}
+        rooms={state.rooms}
+        onSelectMatch={setSelectedMatch}
+      />
+
+      <div className="app-forms">
+        <AddItemForm onAdd={handleAddItem} />
+        <CsvUpload onAdd={(items, room) => handleAddItems(items, items.map(i => ({ itemId: i.id, room })))} />
+        <VehicleForm onAdd={handleAddItem} />
+        <CarSeatForm onAdd={handleAddItem} />
+      </div>
+
+      {selectedMatch && (
+        <DetailPanel
+          match={selectedMatch}
+          tickedSteps={state.tickedSteps[`${selectedMatch.item.id}:${selectedMatch.recall.id}`] ?? []}
+          exorcised={state.exorcised.includes(selectedMatch.item.id)}
+          otherNoticeCount={Math.max(0, (noticeCounts[selectedMatch.item.id] ?? 1) - 1)}
+          onTickStep={(stepId) => tickStep(`${selectedMatch.item.id}:${selectedMatch.recall.id}`, stepId)}
+          onUntickStep={(stepId) => untickStep(`${selectedMatch.item.id}:${selectedMatch.recall.id}`, stepId)}
+          onExorcise={() => {
+            exorcise(selectedMatch.item.id);
+            setSelectedMatch(null);
+          }}
+          onClose={() => setSelectedMatch(null)}
+        />
+      )}
+
+      <MatchList
+        matches={matches}
+        counts={noticeCounts}
+        onSelectMatch={setSelectedMatch}
+      />
+
+      <ExorcisedList exorcised={state.exorcised} items={state.items} />
+
+      <footer className="app-footer">
+        <a href="./third-party-licenses.txt" target="_blank" rel="noopener noreferrer">
+          Third-party licenses
+        </a>
+        {' · '}
+        <a href="./licenses/cinzel-OFL-1.1.txt" target="_blank" rel="noopener noreferrer">
+          Cinzel font (SIL OFL 1.1)
+        </a>
+      </footer>
+    </div>
+  );
+}

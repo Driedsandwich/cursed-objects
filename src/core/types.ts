@@ -1,6 +1,9 @@
 export type Confidence   = 'confirmed' | 'likely' | 'check';
 export type Severity     = 'death' | 'fire-burn' | 'injury' | 'other';
-export type RemedyOption = 'Refund' | 'Repair' | 'Replace' | 'Dispose';
+export type RemedyOption = 'Refund' | 'Repair' | 'Replace' | 'Dispose' | 'New Instructions';
+
+/** Every remedy option the CPSC Recall API is known to emit (measured on the 2026-12-03 snapshot). */
+export const REMEDY_OPTIONS: readonly RemedyOption[] = ['Refund', 'Repair', 'Replace', 'Dispose', 'New Instructions'];
 
 export interface UserItem {
   id:       string;

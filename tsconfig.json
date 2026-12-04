@@ -9,11 +9,14 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "types": ["node"],
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "outDir": "dist",
     "rootDir": ".",
     "baseUrl": ".",
     "paths": {}
   },
-  "include": ["src/**/*", "tests/**/*"],
+  "include": ["src/**/*", "tests/**/*", "scripts/**/*"],
   "exclude": ["node_modules", "dist"]
 }

@@ -116,7 +116,8 @@ Not in scope: React UI, MCP server, snapshot build scripts.
 - **WHEN** `matchCpsc(items: UserItem[], recalls: RecallRecord[]): RecallMatch[]` is called, **THEN** it evaluates each `item` against each `recall` whose `source` is `'cpsc'` and returns matches with a `confidence` tier.
 - **WHEN** a `UserItem.name` token set exactly matches a non-empty `RecallRecord.modelNumbers` entry, **THEN** the match is `'confirmed'`.
 - **WHEN** a `UserItem.name` token set has at least two tokens in common with any `productNames` entry of the recall AND the token overlap ratio is ≥ 0.6 (intersection over union of token sets), **THEN** the match is `'likely'` (unless already `'confirmed'`).
-- **WHEN** a `UserItem.name` token set shares at least one significant token (not in the stop-word list) with a recall's `title` or any `productNames` entry AND overlap ratio is < 0.6, **THEN** the match is `'check'` (unless already `'confirmed'` or `'likely'`).
+- **WHEN** the head noun of `UserItem.name` (its last significant token as typed, e.g. `crib` in "infant crib") appears in a recall's `title` or any `productNames` entry AND overlap ratio is < 0.6, **THEN** the match is `'check'` (unless already `'confirmed'` or `'likely'`).
+  - *Amended 2026-12-04:* the original rule (any shared significant token) matched 811 notices for the 8-item demo home on the real 1,534-record CPSC snapshot, because adjectives such as "infant" or "baby" alone qualified. The head-noun rule keeps the original single-token example (`crib` vs. "crib bumpers recalled") and drops the adjective-only matches.
 - **WHEN** no token overlap exists between the item and a recall, **THEN** no match is emitted for that pair.
 - **WHEN** `UserItem.category` is `'vehicle'` or `'car-seat'`, **THEN** `matchCpsc` skips that item (vehicle matching is handled by NHTSA).
 

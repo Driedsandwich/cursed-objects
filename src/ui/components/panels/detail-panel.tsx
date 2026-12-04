@@ -1,0 +1,126 @@
+import React, { useEffect, type KeyboardEvent } from 'react';
+import type { RecallMatch, Confidence, Severity } from '../../../../src/core/types';
+import { RemedyChecklist } from './remedy-checklist';
+
+interface DetailPanelProps {
+  match: RecallMatch;
+  tickedSteps: string[];
+  exorcised: boolean;
+  /** Other notices that also matched this item (not drawn as ghosts). */
+  otherNoticeCount?: number;
+  onTickStep: (stepId: string) => void;
+  onUntickStep: (stepId: string) => void;
+  onExorcise: () => void;
+  onClose: () => void;
+}
+
+const CONFIDENCE_LABEL: Record<Confidence, string> = {
+  confirmed: 'confirmed',
+  likely:    'likely',
+  check:     'check',
+};
+
+const CONFIDENCE_MEANING: Record<Confidence, string> = {
+  confirmed: 'Strong identifier match — high confidence',
+  likely:    'Good description match — verify on the official page',
+  check:     'Weak signal — worth a look, low confidence',
+};
+
+const SEVERITY_LABEL: Record<Severity, string> = {
+  death:     '☠ Death',
+  'fire-burn': '🔥 Fire/Burn',
+  injury:    '⚠ Injury',
+  other:     '• Other',
+};
+
+export function DetailPanel({
+  match,
+  tickedSteps,
+  exorcised,
+  otherNoticeCount = 0,
+  onTickStep,
+  onUntickStep,
+  onExorcise,
+  onClose,
+}: DetailPanelProps) {
+  const matchKey = `${match.item.id}:${match.recall.id}`;
+
+  // Close on Escape
+  useEffect(() => {
+    function handleKeyDown(e: globalThis.KeyboardEvent) {
+      if (e.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  function handleOverlayClick(e: React.MouseEvent<HTMLDivElement>) {
+    if (e.target === e.currentTarget) onClose();
+  }
+
+  return (
+    <div className="detail-panel-overlay" onClick={handleOverlayClick} role="dialog" aria-modal="true">
+      <div className="detail-panel">
+        <button className="detail-panel__close" onClick={onClose} aria-label="Close panel">
+          ×
+        </button>
+
+        <h2 className="detail-panel__heading">{match.item.name}</h2>
+
+        <div className="detail-panel__badges">
+          <span
+            className={`badge badge--severity badge--severity-${match.severity}`}
+            aria-label={`Severity: ${SEVERITY_LABEL[match.severity]}`}
+          >
+            {SEVERITY_LABEL[match.severity]}
+          </span>
+          <span
+            className={`badge badge--confidence badge--confidence-${match.confidence}`}
+            aria-label={`Confidence: ${CONFIDENCE_LABEL[match.confidence]}`}
+          >
+            {CONFIDENCE_LABEL[match.confidence]}
+          </span>
+        </div>
+
+        <p className="detail-panel__confidence-meaning">
+          {CONFIDENCE_MEANING[match.confidence]}
+        </p>
+
+        {otherNoticeCount > 0 && (
+          <p className="detail-panel__more-notices">
+            {otherNoticeCount} other recall {otherNoticeCount === 1 ? 'notice also names' : 'notices also name'} this kind
+            of product. Add the brand or model number to narrow them down.
+          </p>
+        )}
+
+        {match.recall.description && (
+          <p className="detail-panel__hazard">{match.recall.description}</p>
+        )}
+
+        <a
+          href={match.recall.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="detail-panel__official-link"
+        >
+          View official recall notice ↗
+        </a>
+
+        <details className="detail-panel__official-title">
+          <summary>Official notice title</summary>
+          <p>{match.recall.title}</p>
+        </details>
+
+        <RemedyChecklist
+          remedyOptions={match.recall.remedyOptions}
+          tickedSteps={tickedSteps}
+          exorcised={exorcised}
+          onTickStep={onTickStep}
+          onUntickStep={onUntickStep}
+          onExorcise={onExorcise}
+          matchKey={matchKey}
+        />
+      </div>
+    </div>
+  );
+}
