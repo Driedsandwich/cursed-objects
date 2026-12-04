@@ -79,3 +79,4 @@ Stated plainly so the history is accurate:
 - The house now draws one ghost per item instead of one per notice.
 - Added `tests/data/snapshot-integrity.test.ts`, which runs every committed record through the same code paths the UI uses, and Testing Library cleanup between UI tests.
 - Deployment uses the `gh-pages` branch instead of the GitHub Actions workflow planned in the UI spec.
+- Bundled the Cinzel font licence (`public/licenses/cinzel-OFL-1.1.txt`) with the site and linked it in the footer.
