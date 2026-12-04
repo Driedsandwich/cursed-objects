@@ -77,7 +77,7 @@ export function VehicleForm({ onAdd }: VehicleFormProps) {
           className="form__input"
           value={make}
           onChange={e => setMake(e.target.value)}
-          placeholder="e.g. FORD"
+          placeholder="Make, as on your registration"
         />
         {errors['make'] && <p className="form__error" role="alert">{errors['make']}</p>}
       </div>
@@ -89,7 +89,7 @@ export function VehicleForm({ onAdd }: VehicleFormProps) {
           className="form__input"
           value={model}
           onChange={e => setModel(e.target.value)}
-          placeholder="e.g. F-150"
+          placeholder="Model, as on your registration"
         />
         {errors['model'] && <p className="form__error" role="alert">{errors['model']}</p>}
       </div>
