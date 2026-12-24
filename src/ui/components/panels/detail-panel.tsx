@@ -1,4 +1,4 @@
-import React, { useEffect, type KeyboardEvent } from 'react';
+import React, { useEffect, useRef, type KeyboardEvent } from 'react';
 import type { RecallMatch, Confidence, Severity } from '../../../../src/core/types';
 import { RemedyChecklist } from './remedy-checklist';
 
@@ -45,6 +45,24 @@ export function DetailPanel({
 }: DetailPanelProps) {
   const matchKey = `${match.item.id}:${match.recall.id}`;
 
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  // Move focus into the panel, keep the page behind it inert, and give focus back on close.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const behind = [...(overlayRef.current?.parentElement?.children ?? [])]
+      .filter((el): el is HTMLElement => el instanceof HTMLElement && el !== overlayRef.current);
+    behind.forEach(el => { el.inert = true; });
+    closeRef.current?.focus();
+    return () => {
+      behind.forEach(el => { el.inert = false; });
+      // An exorcised item's ghost is gone, so fall back to the start of the page content.
+      if (opener?.isConnected && opener !== document.body) opener.focus();
+      else document.querySelector<HTMLElement>('main')?.focus();
+    };
+  }, []);
+
   // Close on Escape
   useEffect(() => {
     function handleKeyDown(e: globalThis.KeyboardEvent) {
@@ -59,13 +77,13 @@ export function DetailPanel({
   }
 
   return (
-    <div className="detail-panel-overlay" onClick={handleOverlayClick} role="dialog" aria-modal="true">
+    <div className="detail-panel-overlay" onClick={handleOverlayClick} ref={overlayRef} role="dialog" aria-modal="true" aria-labelledby="detail-panel-title">
       <div className="detail-panel">
-        <button className="detail-panel__close" onClick={onClose} aria-label="Close panel">
+        <button ref={closeRef} className="detail-panel__close" onClick={onClose} aria-label="Close panel">
           ×
         </button>
 
-        <h2 className="detail-panel__heading">{match.item.name}</h2>
+        <h2 id="detail-panel-title" className="detail-panel__heading">{match.item.name}</h2>
 
         <div className="detail-panel__badges">
           <span

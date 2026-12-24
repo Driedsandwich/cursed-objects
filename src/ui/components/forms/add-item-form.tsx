@@ -37,7 +37,7 @@ export function AddItemForm({ onAdd }: AddItemFormProps) {
 
   return (
     <form className="form add-item-form" onSubmit={handleSubmit} aria-label="Add item">
-      <h3 className="form__heading">Add item</h3>
+      <h2 className="form__heading">Add item</h2>
       <div className="form__field">
         <label htmlFor="item-name" className="form__label">Item name</label>
         <input

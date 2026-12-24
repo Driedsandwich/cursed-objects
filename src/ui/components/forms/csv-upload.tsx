@@ -47,7 +47,7 @@ export function CsvUpload({ onAdd }: CsvUploadProps) {
 
   return (
     <form className="form csv-upload-form" aria-label="Upload order history CSV">
-      <h3 className="form__heading">Upload order history</h3>
+      <h2 className="form__heading">Upload order history</h2>
       <div className="form__field">
         <label htmlFor="csv-room" className="form__label">Assign room</label>
         <select

@@ -60,6 +60,7 @@ export default function App() {
         <p className="app-subtitle">Check your household belongings against US recall data</p>
       </header>
 
+      <main className="app-main" tabIndex={-1}>
       <Disclaimer />
 
       <div className="app-controls">
@@ -91,6 +92,26 @@ export default function App() {
         <CarSeatForm onAdd={handleAddItem} />
       </div>
 
+      <MatchList
+        matches={matches}
+        counts={noticeCounts}
+        onSelectMatch={setSelectedMatch}
+      />
+
+      <ExorcisedList exorcised={state.exorcised} items={state.items} />
+
+      </main>
+
+      <footer className="app-footer">
+        <a href="./third-party-licenses.txt" target="_blank" rel="noopener noreferrer">
+          Third-party licenses
+        </a>
+        {' · '}
+        <a href="./licenses/cinzel-OFL-1.1.txt" target="_blank" rel="noopener noreferrer">
+          Cinzel font (SIL OFL 1.1)
+        </a>
+      </footer>
+
       {selectedMatch && (
         <DetailPanel
           match={selectedMatch}
@@ -106,24 +127,6 @@ export default function App() {
           onClose={() => setSelectedMatch(null)}
         />
       )}
-
-      <MatchList
-        matches={matches}
-        counts={noticeCounts}
-        onSelectMatch={setSelectedMatch}
-      />
-
-      <ExorcisedList exorcised={state.exorcised} items={state.items} />
-
-      <footer className="app-footer">
-        <a href="./third-party-licenses.txt" target="_blank" rel="noopener noreferrer">
-          Third-party licenses
-        </a>
-        {' · '}
-        <a href="./licenses/cinzel-OFL-1.1.txt" target="_blank" rel="noopener noreferrer">
-          Cinzel font (SIL OFL 1.1)
-        </a>
-      </footer>
     </div>
   );
 }
