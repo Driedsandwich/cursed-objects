@@ -8,6 +8,10 @@
   padding: var(--space-6) var(--space-4);
 }
 
+.app-main:focus {
+  outline: none;
+}
+
 .app-header {
   text-align: center;
   margin-bottom: var(--space-6);
@@ -124,7 +128,7 @@
 }
 
 .badge--severity-death     { background-color: var(--severity-death);   color: white; }
-.badge--severity-fire-burn { background-color: var(--severity-fire);    color: white; }
+.badge--severity-fire-burn { background-color: var(--severity-fire);    color: var(--bg-deep); }
 .badge--severity-injury    { background-color: var(--severity-injury);  color: var(--bg-deep); }
 .badge--severity-other     { background-color: var(--severity-other);   color: white; }
 

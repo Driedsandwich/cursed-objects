@@ -53,7 +53,7 @@ export function VehicleForm({ onAdd }: VehicleFormProps) {
 
   return (
     <form className="form vehicle-form" onSubmit={handleSubmit} aria-label="Add vehicle">
-      <h3 className="form__heading">Add vehicle</h3>
+      <h2 className="form__heading">Add vehicle</h2>
       <div className="form__field">
         <label htmlFor="vehicle-year" className="form__label">Year</label>
         <input

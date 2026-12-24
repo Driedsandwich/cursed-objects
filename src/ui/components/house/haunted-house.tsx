@@ -33,7 +33,7 @@ export function HauntedHouse({ matches, rooms, onSelectMatch }: HauntedHouseProp
       <svg
         viewBox="0 0 900 600"
         className="haunted-house"
-        role="img"
+        role="group"
         aria-label="Haunted house floor plan showing rooms with recalled items as ghosts"
         style={{ width: '100%', maxWidth: '900px' }}
       >

@@ -44,7 +44,7 @@ export function CarSeatForm({ onAdd }: CarSeatFormProps) {
 
   return (
     <form className="form car-seat-form" onSubmit={handleSubmit} aria-label="Add child car seat">
-      <h3 className="form__heading">Add child car seat</h3>
+      <h2 className="form__heading">Add child car seat</h2>
       <div className="form__field">
         <label htmlFor="seat-model" className="form__label">Seat model</label>
         <input
