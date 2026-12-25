@@ -72,7 +72,7 @@ interface AppState {
 
 The full `AppState` is serialised to `localStorage` under key `cursed-objects-v1`. On version bump the old key is ignored and the state resets cleanly.
 
-> **Amended 2026-12-25 (outside Kiro):** `snapshot` is replaced by `live` (only the notices found live that match an item; the committed copy is loaded on every visit), and `exorcised` holds `matchKey`s, one per notice, instead of item IDs. State stored by the earlier version is still read. Points 2 and 6 below change accordingly: the copy is always fetched, and exorcising hides one notice, not the item.
+> **Amended 2026-12-25 (outside Kiro):** `snapshot` is replaced by `live` (only the notices found live that match an item; the committed copy is loaded on every visit), and `exorcised` holds `matchKey`s, one per notice, instead of item IDs. State stored by the earlier version is still read, except its handled marks: they covered a whole item, so its notices are open again. Points 2 and 6 below change accordingly: the copy is always fetched, and exorcising hides one notice, not the item.
 
 ---
 

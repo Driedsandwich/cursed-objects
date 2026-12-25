@@ -29,7 +29,7 @@ export default function App() {
   const { all: allMatches, open: openMatches } = useMatches(state.items, records, state.exorcised);
   const matchedItemIds = new Set(allMatches.map(m => m.item.id));
   // One ghost per item: the most severe notice. The rest are counted, not drawn.
-  const { top: matches, counts: noticeCounts } = topMatchPerItem(openMatches);
+  const { top: matches, others: otherNotices, counts: noticeCounts } = topMatchPerItem(openMatches);
 
   // Every item is listed with what was not checked about it, so silence is never read as
   // "no recall". Handling a notice does not remove the item from this list.
@@ -154,7 +154,7 @@ export default function App() {
           match={selectedMatch}
           tickedSteps={state.tickedSteps[`${selectedMatch.item.id}:${selectedMatch.recall.id}`] ?? []}
           exorcised={state.exorcised.includes(matchKey(selectedMatch))}
-          otherNoticeCount={Math.max(0, (noticeCounts[selectedMatch.item.id] ?? 1) - 1)}
+          otherNotices={(otherNotices[selectedMatch.item.id] ?? []).map(m => m.recall)}
           onTickStep={(stepId) => tickStep(`${selectedMatch.item.id}:${selectedMatch.recall.id}`, stepId)}
           onUntickStep={(stepId) => untickStep(`${selectedMatch.item.id}:${selectedMatch.recall.id}`, stepId)}
           onExorcise={() => {

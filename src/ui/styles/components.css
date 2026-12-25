@@ -282,6 +282,16 @@
   margin-bottom: var(--space-4);
 }
 
+.detail-panel__more-notices summary {
+  cursor: pointer;
+  color: var(--accent-moon);
+}
+
+.detail-panel__more-notices li {
+  margin: var(--space-2) 0;
+  overflow-wrap: anywhere;
+}
+
 .detail-panel__hazard {
   font-size: var(--text-body);
   color: var(--text-primary);

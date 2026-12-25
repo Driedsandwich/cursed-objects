@@ -59,7 +59,7 @@ const TEXT: Record<Coverage, Note> = {
     href: CPSC_RECALLS_URL, link: 'Check at CPSC', also: NOT_A_PRODUCT_CHECK,
   },
   'no-match': {
-    label: 'Nothing found',
+    label: 'No product notice matched',
     text: 'No notice this page holds matched this name. That does not mean the product is safe. Try the plain product name (“crib”), or search the official CPSC page by brand and model.',
     href: CPSC_RECALLS_URL, link: 'Check at CPSC', also: NOT_A_PRODUCT_CHECK,
   },

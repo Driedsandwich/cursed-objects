@@ -64,10 +64,10 @@ A product name is compared with the CPSC notices the page holds, using the table
 | Confidence | Rule |
 |---|---|
 | confirmed | vehicle: the same make, model and year. Product: a model number in the notice appears in your item name; CPSC leaves that field empty, so this does not happen with today's data |
-| likely | your item name and a product name in the notice overlap by 60% or more (singular and plural count as the same word) |
+| likely | your item name and a product name in the notice overlap by 60% or more (regular plurals count as the same word) |
 | check | what the item is ("crib" in "infant crib" and in "infant crib Graco 3250") appears in the notice title or a product name |
 
-The house draws **one ghost per item**: the most severe notice, then the most confident. The other notices that also name that kind of product are counted ("+199 more notices"), because a generic name such as "infant crib" honestly matches many crib recalls. Adding a brand or model number does not hide any of them: compare it with the official notice.
+The house draws **one ghost per item**: the most severe notice, then the most confident. The other notices that also name that kind of product are counted ("+199 more notices"), because a generic name such as "infant crib" honestly matches many crib recalls. The detail panel lists them with links to the official notices, those with most of your words first. For the products this page knows by name (`SNAPSHOT_TERMS` in `src/core/coverage.ts`, such as crib, dresser and stroller), adding a brand or model number does not hide any of them. For anything else, put the plain product name last ("Cosori air fryer", not "air fryer Cosori").
 
 ## How Kiro was used
 
@@ -93,5 +93,5 @@ Stated plainly so the history is accurate:
 - Added `tests/data/snapshot-integrity.test.ts`, which runs every committed record through the same code paths the UI uses, and Testing Library cleanup between UI tests.
 - Deployment uses the `gh-pages` branch instead of the GitHub Actions workflow planned in the UI spec.
 - The page used to show "No active recall matches" for items it had never compared with anything: child car seats (always), vehicles and products outside the saved copy, every item added after **Reset**, and every item when the data or a live lookup failed. It now says what was not checked and why, states the date and range of the saved copy, and shows an NHTSA campaign for each vehicle it covers. The rules are in `src/core/coverage.ts`; the affected requirements in `.kiro/specs/` are amended.
-- Warnings could also disappear, and no longer do. A failed or empty live lookup replaced the saved notices while the page said it had loaded; it now adds to them and names what failed. Exorcising one notice hid every other notice of the same item. Typing "dresser" missed most notices, which say "Dressers", and adding a brand or model number hid them all. Live notices the browser had no room for were dropped without a word. Quoted CSV fields with a comma were cut in half.
+- Warnings could also disappear, and no longer do. A failed or empty live lookup replaced the saved notices while the page said it had loaded; it now adds to them and names what failed. Exorcising one notice hid every other notice of the same item. Typing "dresser" missed most notices, which say "Dressers", and adding a brand or model number to a crib, a dresser or another product the saved copy covers hid them all. Live notices the browser had no room for were dropped without a word. Quoted CSV fields with a comma were cut in half.
 - Bundled the Cinzel font licence (`public/licenses/cinzel-OFL-1.1.txt`) with the site and linked it in the footer.

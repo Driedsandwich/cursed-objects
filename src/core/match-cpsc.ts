@@ -19,7 +19,9 @@ function isSignificant(token: string): boolean {
 /** Notices say "Dressers" where people type "dresser", so both sides are compared in the singular. */
 function singular(token: string): string {
   if (token.length <= 3 || /(ss|us|is)$/.test(token)) return token;
-  if (token.endsWith('ies')) return `${token.slice(0, -3)}y`;
+  // Both forms go to one spelling: hoodie and hoodies, knife and knives, shelf and shelves.
+  if (/ies?$/.test(token)) return token.replace(/ies?$/, 'y');
+  if (/(ves?|fe)$/.test(token)) return token.replace(/(ves?|fe)$/, 'f');
   if (/(x|ch|sh|ss)es$/.test(token)) return token.slice(0, -2);
   return token.endsWith('s') ? token.slice(0, -1) : token;
 }
@@ -66,6 +68,12 @@ function tokensOf(recall: RecallRecord): RecallTokens {
     tokenCache.set(recall, tokens);
   }
   return tokens;
+}
+
+/** How many words of the item's name the notice has: a "stroller fan" notice before a stroller bag's. */
+export function sharedWords(itemName: string, recall: RecallRecord): number {
+  const { title, products } = tokensOf(recall);
+  return [...tokenSet(itemName)].filter(t => title.has(t) || products.some(words => words.has(t))).length;
 }
 
 export function matchCpsc(items: UserItem[], recalls: RecallRecord[]): RecallMatch[] {

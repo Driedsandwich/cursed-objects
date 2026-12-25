@@ -219,7 +219,7 @@ describe('Check live data: what it says about each item', () => {
     await open(); addItem('infant crib'); addItem('electric kettle'); addItem('car seat adapter'); press('Check live data');
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
     expect(calledUrls()).toEqual(['https://www.saferproducts.gov/RestWebServices/Recall?format=json']);
-    expect(row('electric kettle').getByText('Nothing found')).toBeInTheDocument();
+    expect(row('electric kettle').getByText('No product notice matched')).toBeInTheDocument();
   });
 
   it('an empty CPSC list is a failure, not "nothing found"', async () => {
@@ -306,6 +306,26 @@ describe('what the browser keeps', () => {
     };
     expect(await shown('')).toBe(crib.title);
     expect(await shown('2026-12-20T00:00:00.000Z')).toBe(`${crib.title} (other text)`);
+  });
+
+  it('the other notices are listed with those that have most of the typed words first', async () => {
+    await open(); addItem('stroller fan'); addItem('Graco stroller');
+    for (const [name, first] of [['stroller fan', /\bfans?\b/i], ['Graco stroller', /\bgraco\b/i]] as const) {
+      fireEvent.click(within(activeRecalls()).getByText(name));
+      const links = within(screen.getByText(/other recall notices also name/)).getAllByRole('link', { hidden: true });
+      expect(links[0]).toHaveTextContent(first);
+      press('Close panel');
+    }
+  });
+
+  it('the detail panel lists the other notices with their official links', async () => {
+    await open(); addItem('infant crib');
+    const others = more('infant crib');
+    fireEvent.click(within(activeRecalls()).getByText('infant crib'));
+    const list = within(screen.getByText(/other recall notices also name/)).getAllByRole('link', { hidden: true });
+    expect(list).toHaveLength(others);
+    expect(new Set(list.map(a => a.getAttribute('href'))).size).toBe(others);
+    expect(list.every(a => a.getAttribute('href')!.startsWith('https://www.cpsc.gov/'))).toBe(true);
   });
 
   it('an item stored twice by an earlier version is counted once', async () => {
@@ -419,12 +439,12 @@ describe('wording and links that carry the warning', () => {
     expect(within(form).getByRole('link')).toHaveAttribute('href', 'https://www.nhtsa.gov/recalls');
   });
 
-  it('a product compared without a match: "Nothing found", and that it does not mean safe', async () => {
+  it('a product compared without a match: "No product notice matched", and that it does not mean safe', async () => {
     live = () => ({ status: 200, body: [NEW_CPSC('Toasters')] });
     await open(); addItem('electric kettle'); press('Check live data');
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
     const r = row('electric kettle');
-    expect(r.getByText('Nothing found')).toBeInTheDocument();
+    expect(r.getByText('No product notice matched')).toBeInTheDocument();
     expect(r.getByText(/does not mean the product is safe/i)).toBeInTheDocument();
     expect(r.getAllByRole('link').map(l => l.getAttribute('href'))).toEqual(['https://www.cpsc.gov/Recalls', 'https://www.nhtsa.gov/recalls']);
     expect(document.querySelector('.summary-bar')).toBeNull();

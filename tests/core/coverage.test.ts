@@ -80,7 +80,10 @@ describe('assessCoverage', () => {
       expect(assessCoverage(general(name), { ...base, matched: true })).toBe('item-partly');
       expect(assessCoverage(general(name), { ...base, matched: true, answeredLive: true })).toBe('product-only');
     }
-    for (const name of ['Graco SnugRide 35', 'F-150 2018']) expect(assessCoverage(general(name), { ...base, answeredLive: true })).toBe('no-match');
+    expect(assessCoverage(general('Graco SnugRide 35'), { ...base, answeredLive: true })).toBe('no-match');
+    for (const name of ['F-150 2018', '2018 Silverado']) expect(assessCoverage(general(name), { ...base, answeredLive: true })).toBe('maybe-vehicle');
+    expect(assessCoverage(general('2019 Graco crib'), { ...base, answeredLive: true })).toBe('no-match');
+    expect(assessCoverage(general('air fryer'), { ...base, cpscLoaded: false, matched: true })).toBe('item-partly');
   });
 
   it('does not take the notices of a dresser for a check of a dresser lamp', () => {

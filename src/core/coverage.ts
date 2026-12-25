@@ -16,7 +16,7 @@ export type Coverage =
   | 'not-loaded'           // there was no recall data to compare with
   | 'vehicle-outside'      // vehicle not in the saved copy, not looked up live
   | 'vehicle-empty-answer' // NHTSA answered with nothing: no recalls, or another spelling
-  | 'maybe-vehicle'        // typed as a product, but the name is a model year and a car make
+  | 'maybe-vehicle'        // typed as a product, but the name has a model year: maybe a car
   | 'item-outside'         // product type not in the saved copy, not looked up live
   | 'item-partly'          // same, but a notice in the saved copy happened to match
   | 'product-only'         // compared with product notices, and at least one matched
@@ -42,9 +42,12 @@ export function isCarSeat(item: UserItem): boolean {
   return item.category === 'car-seat' || CAR_SEAT_NAME.test(item.name);
 }
 
-/** A make alone is not enough: Honda sells generators and there are Jeep strollers. */
+/**
+ * People leave the make out ("2018 Silverado"), so a model year is enough, unless the rest names a
+ * product the copy covers. A make alone is not: Honda sells generators and there are Jeep strollers.
+ */
 function looksLikeVehicle(name: string): boolean {
-  return MODEL_YEAR.test(name) && CAR_MAKE.test(name);
+  return MODEL_YEAR.test(name) && (CAR_MAKE.test(name) || !isCoveredProduct(name));
 }
 
 /**
@@ -70,7 +73,7 @@ export function assessCoverage(item: UserItem, ctx: CoverageContext): Coverage |
   }
   if (looksLikeVehicle(item.name)) return 'maybe-vehicle';
   if (!ctx.answeredLive) {
-    if (!ctx.cpscLoaded) return 'not-loaded';
+    if (!ctx.cpscLoaded && !ctx.matched) return 'not-loaded';
     if (!isCoveredProduct(item.name)) return ctx.matched ? 'item-partly' : 'item-outside';
   }
   return ctx.matched ? 'product-only' : 'no-match';

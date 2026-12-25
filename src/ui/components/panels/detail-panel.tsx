@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, type KeyboardEvent } from 'react';
-import type { RecallMatch, Confidence, Severity } from '../../../../src/core/types';
+import type { RecallMatch, RecallRecord, Confidence, Severity } from '../../../../src/core/types';
 import { RemedyChecklist } from './remedy-checklist';
 
 interface DetailPanelProps {
@@ -7,7 +7,7 @@ interface DetailPanelProps {
   tickedSteps: string[];
   exorcised: boolean;
   /** Other notices that also matched this item (not drawn as ghosts). */
-  otherNoticeCount?: number;
+  otherNotices?: RecallRecord[];
   onTickStep: (stepId: string) => void;
   onUntickStep: (stepId: string) => void;
   onExorcise: () => void;
@@ -37,7 +37,7 @@ export function DetailPanel({
   match,
   tickedSteps,
   exorcised,
-  otherNoticeCount = 0,
+  otherNotices = [],
   onTickStep,
   onUntickStep,
   onExorcise,
@@ -104,11 +104,19 @@ export function DetailPanel({
           {CONFIDENCE_MEANING[match.confidence]}
         </p>
 
-        {otherNoticeCount > 0 && (
-          <p className="detail-panel__more-notices">
-            {otherNoticeCount} other recall {otherNoticeCount === 1 ? 'notice also names' : 'notices also name'} this kind
-            of product. Compare the brand and model in each official notice with yours; they stay listed until you handle them one by one.
-          </p>
+        {otherNotices.length > 0 && (
+          <div className="detail-panel__more-notices">
+            {otherNotices.length} other recall {otherNotices.length === 1 ? 'notice also names' : 'notices also name'} this kind
+            of product. Compare the brand and model in each official notice with yours; they stay open until you handle them one by one.
+            <details>
+              <summary>Show {otherNotices.length === 1 ? 'it' : 'them'}</summary>
+              <ul>
+                {otherNotices.map(r => (
+                  <li key={r.id}><a href={r.url} target="_blank" rel="noopener noreferrer">{r.title} ↗</a></li>
+                ))}
+              </ul>
+            </details>
+          </div>
         )}
 
         {match.recall.description && (
