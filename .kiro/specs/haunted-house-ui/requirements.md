@@ -80,6 +80,12 @@ AND SHALL run NHTSA matching via `matchNhtsa` from `src/core`.
 **THEN** the system SHALL add a `UserItem` with `category: 'car-seat'`
 AND SHALL run CPSC matching against car-seat records in the snapshot.
 
+*Amended 2026-12-25:* the last clause was never met, and a CPSC match could not answer the question anyway: car seat recalls are published by NHTSA, whose public API used here looks up vehicles only. The system SHALL instead label every car seat "Not checked" and link to the official NHTSA page.
+
+**WHEN** an item has no matching notice
+**THEN** the system SHALL list it as "Not checked", "Not confirmed" or "Nothing found" with the reason and an official link
+(added 2026-12-25).
+
 **WHEN** any form is submitted with missing required fields
 **THEN** the system SHALL display a validation error and SHALL NOT add the item.
 
@@ -180,6 +186,7 @@ where N is the total unchecked steps across all active matches and M is the coun
 
 **WHEN** a user clicks "Reset"
 **THEN** the system SHALL clear `localStorage` and reset the app to its empty initial state.
+(*Amended 2026-12-25:* the loaded recall data is kept; clearing it left every later item uncompared.)
 
 ---
 
@@ -189,7 +196,8 @@ where N is the total unchecked steps across all active matches and M is the coun
 **THEN** the system SHALL re-fetch CPSC and NHTSA for the user's current items using their respective CORS-enabled APIs.
 
 **WHEN** the live fetch succeeds
-**THEN** the system SHALL merge results with or replace snapshot results and update the displayed matches.
+**THEN** the system SHALL merge results with snapshot results and update the displayed matches.
+(*Amended 2026-12-25:* "or replace" is removed. A lookup covers only the current items, so replacing dropped every other notice.)
 
 **WHEN** the live fetch fails (network error or non-2xx response) for one or both sources
 **THEN** the system SHALL retain the snapshot-derived results for the failing source

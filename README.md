@@ -1,12 +1,25 @@
 # Cursed Objects
 
-A household recall checker for US families. See which of your belongings are "haunted" by an open product recall.
+A household recall checker for US families. See which of your belongings are "haunted" by a product recall.
 
-**Live demo:** https://driedsandwich.github.io/cursed-objects/ — press **Load demo home**. No login, no account; everything stays in your browser.
+> **Nothing found does not mean safe.** The page compares your items with a copy of the recall data saved on 2026-12-03, not with today's notices. It **cannot check child car seats**, and the saved copy covers only some household products and three vehicles ([what is covered](#what-it-can-and-cannot-check)). Check car seats and vehicles on the [NHTSA recalls page](https://www.nhtsa.gov/recalls) and other products on the [CPSC recalls page](https://www.cpsc.gov/Recalls).
+
+**Live demo:** https://driedsandwich.github.io/cursed-objects/ — press **Load demo home**. No login, no account; your list stays in your browser. **Check live data** sends the first two words of each item name to the CPSC API, and the make, model and year of each vehicle to the NHTSA API.
 
 ## What it is
 
-Cursed Objects lets US households check their belongings against live US government recall data from the CPSC (Consumer Product Safety Commission) and NHTSA (National Highway Traffic Safety Administration). Items with open recalls appear as ghosts on a haunted house floor plan. The severity of the recall determines the ghost's visual intensity. Completing the official remedy steps exorcises the ghost.
+Cursed Objects lets US households compare their belongings with a saved copy of US government recall notices from the CPSC (Consumer Product Safety Commission) and NHTSA (National Highway Traffic Safety Administration). Items with a matching notice appear as ghosts on a haunted house floor plan. The severity of the recall determines the ghost's visual intensity. Completing the official remedy steps exorcises the ghost.
+
+## What it can and cannot check
+
+| Item | Saved copy (2026-12-03) | "Check live data" |
+|---|---|---|
+| Baby and toddler products, dressers, bunk beds, space heaters, pressure cookers, power banks, hair dryers | 1,534 CPSC notices that mention one of these | CPSC search on the first two words of the name |
+| Any other product | not covered; the page says **Not checked** | same CPSC search |
+| Vehicle | 2018 Ford F-150, 2019 Toyota Camry and 2020 Honda Civic only; any other vehicle is **Not checked** | NHTSA lookup by make, model and year. An empty answer is shown as **Not confirmed**, because NHTSA answers the same way when the spelling differs |
+| Child car seat | **cannot be checked** | **cannot be checked** |
+
+Every item without a matching notice is listed with one of these labels, the reason, and a link to the official page. If the recall data does not load, or a live lookup fails, the page says so.
 
 ## Who it's for
 
@@ -38,7 +51,7 @@ npm run deploy     # build and publish dist/ to the gh-pages branch (GitHub Page
 - **CPSC** — Consumer Product Safety Commission via [SaferProducts.gov Recall REST API](https://www.saferproducts.gov/RestWebServices)
 - **NHTSA** — National Highway Traffic Safety Administration via [api.nhtsa.gov/recalls](https://api.nhtsa.gov/recalls/recallsByVehicle)
 
-Both APIs support CORS, so the browser can optionally re-fetch live data via the "Check live data" button.
+Both APIs support CORS, so the browser can look up the current items via the "Check live data" button. The answers are added to the saved notices for that visit.
 
 ## Disclaimer
 
@@ -46,7 +59,7 @@ Not a substitute for official recall notices. Matches are candidates; confirm on
 
 ## How matching works
 
-Each item you add is compared with every recall notice in the snapshot:
+A product name is compared with the CPSC notices the page holds, using the table below. A vehicle is compared with the NHTSA notices it holds; make, model and year must all be the same. A child car seat is not compared with anything.
 
 | Confidence | Rule |
 |---|---|
@@ -79,4 +92,5 @@ Stated plainly so the history is accurate:
 - The house now draws one ghost per item instead of one per notice.
 - Added `tests/data/snapshot-integrity.test.ts`, which runs every committed record through the same code paths the UI uses, and Testing Library cleanup between UI tests.
 - Deployment uses the `gh-pages` branch instead of the GitHub Actions workflow planned in the UI spec.
+- The page used to show "No active recall matches" for items it had never compared with anything: child car seats (always), vehicles and products outside the saved copy, every item added after **Reset**, and every item when the data or a live lookup failed. It now says what was not checked and why, states the date and range of the saved copy, keeps the saved notices when a live lookup fails, and shows an NHTSA campaign for each vehicle it covers. The rules are in `src/core/coverage.ts`; the affected requirements in `.kiro/specs/` are amended.
 - Bundled the Cinzel font licence (`public/licenses/cinzel-OFL-1.1.txt`) with the site and linked it in the footer.

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { assessCoverage } from '../../src/core/coverage';
 import { useAppState } from './hooks/use-app-state';
 import { useMatches } from './hooks/use-matches';
 import { HauntedHouse } from './components/house/haunted-house';
@@ -7,6 +8,8 @@ import { ExorcisedList } from './components/panels/exorcised-list';
 import { MatchList } from './components/match-list';
 import { SummaryBar } from './components/summary-bar';
 import { Disclaimer } from './components/disclaimer';
+import { ScopeNote } from './components/scope-note';
+import { CoverageList, type UncoveredItem } from './components/coverage-list';
 import { LiveRefreshButton } from './components/live-refresh-button';
 import { AddItemForm } from './components/forms/add-item-form';
 import { CsvUpload } from './components/forms/csv-upload';
@@ -18,8 +21,10 @@ import type { RecallMatch, RecallRecord } from '../../src/core/types';
 import type { Room, RoomAssignment } from './lib/storage';
 
 export default function App() {
-  const { state, addItem, addItems, exorcise, tickStep, untickStep, resetState, mergeRecords } = useAppState();
+  const { state, saved, addItem, addItems, exorcise, tickStep, untickStep, resetState, mergeRecords } = useAppState();
   const [selectedMatch, setSelectedMatch] = useState<RecallMatch | null>(null);
+  const [answeredLive, setAnsweredLive] = useState<ReadonlySet<string>>(new Set());
+  const [resetCount, setResetCount] = useState(0);
 
   const allRecords: RecallRecord[] = [
     ...(state.snapshot.cpsc ?? []),
@@ -30,11 +35,26 @@ export default function App() {
   // One ghost per item: the most severe notice. The rest are counted, not drawn.
   const { top: matches, counts: noticeCounts } = topMatchPerItem(allMatches);
 
+  // Every active item without a notice is listed with the reason, so silence is never read as "no recall".
+  const uncovered: UncoveredItem[] = saved === null ? [] : state.items
+    .filter(item => !state.exorcised.includes(item.id))
+    .flatMap(item => {
+      const coverage = assessCoverage(item, {
+        matched: noticeCounts[item.id] !== undefined,
+        cpscLoaded: saved.cpsc.length > 0,
+        nhtsaLoaded: saved.nhtsa.length > 0,
+        answeredLive: answeredLive.has(item.id),
+      });
+      return coverage === null ? [] : [{ item, coverage }];
+    });
+  const uncheckedItemIds = uncovered.filter(u => u.coverage !== 'no-match').map(u => u.item.id);
+
   // Listen for live records merged from LiveRefreshButton
   useEffect(() => {
     function handleLiveMerge(e: Event) {
-      const { source, records } = (e as CustomEvent<{ source: 'cpsc' | 'nhtsa'; records: RecallRecord[] }>).detail;
+      const { source, records, answeredItemIds } = (e as CustomEvent<{ source: 'cpsc' | 'nhtsa'; records: RecallRecord[]; answeredItemIds: string[] }>).detail;
       mergeRecords(source, records);
+      setAnsweredLive(prev => new Set([...prev, ...answeredItemIds]));
     }
     window.addEventListener('live-records-merged', handleLiveMerge);
     return () => window.removeEventListener('live-records-merged', handleLiveMerge);
@@ -43,6 +63,12 @@ export default function App() {
   function handleLoadDemo() {
     const demoUserItems = DEMO_ITEMS.map(({ room: _room, ...item }) => item);
     addItems(demoUserItems, getDemoRoomAssignments());
+  }
+
+  function handleReset() {
+    resetState();
+    setAnsweredLive(new Set());
+    setResetCount(n => n + 1);
   }
 
   function handleAddItem(item: Parameters<typeof addItem>[0], room: Room) {
@@ -62,26 +88,29 @@ export default function App() {
 
       <main className="app-main" tabIndex={-1}>
       <Disclaimer />
+      <ScopeNote saved={saved} />
 
       <div className="app-controls">
         <button className="btn btn-secondary" onClick={handleLoadDemo}>
           Load demo home
         </button>
-        <button className="btn btn-danger" onClick={resetState}>
+        <button className="btn btn-danger" onClick={handleReset}>
           Reset
         </button>
         <LiveRefreshButton
+          key={resetCount}
           items={state.items}
           liveStatus={state.liveStatus}
           onMerge={handleAddItems}
         />
       </div>
 
-      <SummaryBar matches={matches} tickedSteps={state.tickedSteps} />
+      <SummaryBar matches={matches} tickedSteps={state.tickedSteps} uncheckedCount={uncheckedItemIds.length} />
 
       <HauntedHouse
         matches={matches}
         rooms={state.rooms}
+        uncheckedItemIds={uncheckedItemIds}
         onSelectMatch={setSelectedMatch}
       />
 
@@ -92,9 +121,12 @@ export default function App() {
         <CarSeatForm onAdd={handleAddItem} />
       </div>
 
+      <CoverageList items={uncovered} />
+
       <MatchList
         matches={matches}
         counts={noticeCounts}
+        itemCount={state.items.length}
         onSelectMatch={setSelectedMatch}
       />
 

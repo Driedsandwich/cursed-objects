@@ -6,6 +6,8 @@ interface MatchListProps {
   matches: RecallMatch[];
   /** Total notices per item id; the list shows only the top one. */
   counts?: Record<string, number>;
+  /** How many items the user has added, matched or not. */
+  itemCount?: number;
   onSelectMatch: (match: RecallMatch) => void;
 }
 
@@ -22,11 +24,15 @@ const CONFIDENCE_LABEL: Record<Confidence, string> = {
   check:     'check',
 };
 
-export function MatchList({ matches, counts = {}, onSelectMatch }: MatchListProps) {
+export function MatchList({ matches, counts = {}, itemCount = 0, onSelectMatch }: MatchListProps) {
   if (matches.length === 0) {
     return (
       <section className="match-list match-list--empty" aria-label="Active recalls">
-        <p>No active recall matches.</p>
+        <p>
+          {itemCount === 0
+            ? 'No items yet.'
+            : 'No matching notice in the data this page holds. That does not mean your items are safe or free of recalls.'}
+        </p>
       </section>
     );
   }

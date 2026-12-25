@@ -143,6 +143,7 @@ Not in scope: React UI, MCP server, snapshot build scripts.
 - **WHEN** all three of make, model, and year match exactly, **THEN** the match confidence is `'confirmed'`.
 - **WHEN** make and model match but `modelYear` is absent from the recall (edge case), **THEN** the match confidence is `'likely'`.
 - **WHEN** `item.category` is `'car-seat'`, **THEN** `matchNhtsa` applies the same exact-match logic and returns matches with `confidence: 'confirmed'` for a full make/model/year match.
+  - *Amended 2026-12-25:* the car seat form collects no make, and the NHTSA endpoint covers vehicles only, so this never happens in the app. `assessCoverage` reports every car seat as not checked.
 - **WHEN** `UserItem.category` is `'general'`, **THEN** `matchNhtsa` returns `[]`.
 
 ---

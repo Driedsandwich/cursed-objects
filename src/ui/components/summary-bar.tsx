@@ -5,10 +5,12 @@ import { deriveRemedySteps } from '../lib/remedy-steps';
 interface SummaryBarProps {
   matches: RecallMatch[];
   tickedSteps: Record<string, string[]>;
+  /** Items the page could not compare with any notice. */
+  uncheckedCount?: number;
 }
 
-export function SummaryBar({ matches, tickedSteps }: SummaryBarProps) {
-  if (matches.length === 0) return null;
+export function SummaryBar({ matches, tickedSteps, uncheckedCount = 0 }: SummaryBarProps) {
+  if (matches.length === 0 && uncheckedCount === 0) return null;
 
   let totalUnchecked = 0;
   for (const match of matches) {
@@ -23,9 +25,17 @@ export function SummaryBar({ matches, tickedSteps }: SummaryBarProps) {
 
   return (
     <div className="summary-bar" role="status" aria-live="polite">
-      <strong>{totalUnchecked}</strong> remedy {totalUnchecked === 1 ? 'step' : 'steps'} left
-      {' '}across{' '}
-      <strong>{recallCount}</strong> active {recallCount === 1 ? 'recall' : 'recalls'}
+      {matches.length > 0 && (
+        <>
+          <strong>{totalUnchecked}</strong> remedy {totalUnchecked === 1 ? 'step' : 'steps'} left
+          {' '}across{' '}
+          <strong>{recallCount}</strong> active {recallCount === 1 ? 'recall' : 'recalls'}
+        </>
+      )}
+      {matches.length > 0 && uncheckedCount > 0 && ' · '}
+      {uncheckedCount > 0 && (
+        <><strong>{uncheckedCount}</strong> {uncheckedCount === 1 ? 'item' : 'items'} not checked</>
+      )}
     </div>
   );
 }

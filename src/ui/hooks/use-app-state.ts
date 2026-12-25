@@ -9,10 +9,13 @@ import {
   saveState,
   clearState,
 } from '../lib/storage';
-import { loadSnapshot } from '../lib/snapshot-loader';
+import { loadSnapshot, type LoadedSnapshot } from '../lib/snapshot-loader';
+import { mergeRecordLists } from '../../../src/core/coverage';
 
 interface UseAppState {
   state: AppState;
+  /** The committed copy as loaded on this visit; null while loading. */
+  saved: LoadedSnapshot | null;
   addItem: (item: UserItem, room: Room) => void;
   addItems: (items: UserItem[], rooms: RoomAssignment[]) => void;
   exorcise: (itemId: string) => void;
@@ -22,32 +25,34 @@ interface UseAppState {
   mergeRecords: (source: 'cpsc' | 'nhtsa', records: RecallRecord[]) => void;
 }
 
-export function useAppState(): UseAppState {
-  const [state, setState] = useState<AppState>(() => loadState() ?? emptyState());
+const NO_RECORDS = { cpsc: [], nhtsa: [] };
 
-  // Load snapshot on first mount if snapshot is empty
+export function useAppState(): UseAppState {
+  const [state, setState] = useState<AppState>(() => ({
+    ...(loadState() ?? emptyState()),
+    // Recall data is never taken from an earlier visit: it may be old, partial or empty.
+    snapshot: NO_RECORDS,
+  }));
+  const [saved, setSaved] = useState<LoadedSnapshot | null>(null);
+
   useEffect(() => {
-    if (state.snapshot.cpsc.length === 0 && state.snapshot.nhtsa.length === 0) {
-      loadSnapshot().then(snapshot => {
-        setState(prev => {
-          const next: AppState = {
-            ...prev,
-            snapshot: {
-              cpsc: snapshot.cpsc,
-              nhtsa: snapshot.nhtsa,
-              fetchedAt: snapshot.fetchedAt,
-            },
-          };
-          saveState(next);
-          return next;
-        });
-      });
-    }
+    loadSnapshot().then(snapshot => {
+      setSaved(snapshot);
+      setState(prev => ({
+        ...prev,
+        snapshot: {
+          // Live records may already have arrived; they are newer.
+          cpsc: mergeRecordLists(snapshot.cpsc, prev.snapshot.cpsc),
+          nhtsa: mergeRecordLists(snapshot.nhtsa, prev.snapshot.nhtsa),
+          fetchedAt: snapshot.fetchedAt,
+        },
+      }));
+    });
   }, []);
 
   // Persist on every state change
   useEffect(() => {
-    saveState(state);
+    saveState({ ...state, snapshot: NO_RECORDS });
   }, [state]);
 
   const addItem = useCallback((item: UserItem, room: Room) => {
@@ -101,7 +106,8 @@ export function useAppState(): UseAppState {
 
   const resetState = useCallback(() => {
     clearState();
-    setState(emptyState());
+    // Keep the recall data; only the household is cleared.
+    setState(prev => ({ ...emptyState(), snapshot: prev.snapshot }));
   }, []);
 
   const mergeRecords = useCallback((source: 'cpsc' | 'nhtsa', records: RecallRecord[]) => {
@@ -109,10 +115,11 @@ export function useAppState(): UseAppState {
       ...prev,
       snapshot: {
         ...prev.snapshot,
-        [source]: records,
+        // Add to the saved notices, never replace them: a lookup covers only the current items.
+        [source]: mergeRecordLists(prev.snapshot[source], records),
       },
     }));
   }, []);
 
-  return { state, addItem, addItems, exorcise, tickStep, untickStep, resetState, mergeRecords };
+  return { state, saved, addItem, addItems, exorcise, tickStep, untickStep, resetState, mergeRecords };
 }

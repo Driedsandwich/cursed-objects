@@ -7,7 +7,7 @@ export interface RoomAssignment {
   room: Room;
 }
 
-export type LiveStatus = 'idle' | 'loading' | 'ok' | 'partial' | 'error';
+export type LiveStatus = 'idle' | 'loading' | 'ok' | 'partial' | 'error' | 'none';
 
 export interface AppState {
   items: UserItem[];
