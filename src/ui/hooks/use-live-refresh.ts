@@ -1,13 +1,13 @@
 import { useCallback } from 'react';
 import type { UserItem, RecallRecord } from '../../../src/core/types';
+import { MIN_CPSC_RECORDS } from '../../../src/data/cpsc-list';
 import { normaliseCpsc } from '../../../src/data/normalise-cpsc';
 import { normaliseNhtsa } from '../../../src/data/normalise-nhtsa';
 import type { LiveStatus } from '../lib/storage';
 
 /**
- * CPSC answers every query with its whole list: ProductSearch is ignored (measured 2026-12-25,
- * 10,144 notices whatever the term). So the list is fetched once, without sending any item name,
- * and compared on this page.
+ * CPSC ignores ProductSearch and answers every query with its whole list.
+ * Fetch it once without sending any item name and compare on this page.
  */
 const CPSC_ALL_URL = 'https://www.saferproducts.gov/RestWebServices/Recall?format=json';
 
@@ -31,6 +31,7 @@ interface Lookup {
   items: UserItem[];
   /** The notices in the response. Throws when the response is not a usable answer. */
   entries: (status: number, body: unknown) => unknown[];
+  minimumEntries?: number;
   normalise: (entry: unknown) => RecallRecord;
 }
 
@@ -39,6 +40,7 @@ function cpscLookup(items: UserItem[]): Lookup[] {
   return products.length === 0 ? [] : [{
     url: CPSC_ALL_URL,
     items: products,
+    minimumEntries: MIN_CPSC_RECORDS,
     entries: (status, body) => {
       if (status !== 200 || !Array.isArray(body) || body.length === 0) throw new Error(`CPSC: HTTP ${status}`);
       return body;
@@ -66,15 +68,17 @@ function nhtsaLookups(items: UserItem[]): Lookup[] {
   }));
 }
 
-async function run({ url, items, entries, normalise }: Lookup): Promise<LiveResult> {
+async function run({ url, items, entries, minimumEntries = 0, normalise }: Lookup): Promise<LiveResult> {
   const res = await fetch(url, { signal: AbortSignal.timeout(90_000) });
+  const list = entries(res.status, await res.json());
   const records: RecallRecord[] = [];
   let unreadable = 0;
-  for (const entry of entries(res.status, await res.json())) {
+  for (const entry of list) {
     try { records.push(normalise(entry)); } catch { unreadable++; }
   }
   // Keep what could be read, but do not call the lookup answered.
-  return { records, answeredItemIds: unreadable === 0 ? items.map(i => i.id) : [] };
+  const complete = unreadable === 0 && list.length >= minimumEntries;
+  return { records, answeredItemIds: complete ? items.map(i => i.id) : [] };
 }
 
 export function useLiveRefresh(): UseLiveRefreshResult {

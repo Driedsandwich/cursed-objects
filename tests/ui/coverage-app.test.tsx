@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-li
 import App from '../../src/ui/app';
 import cpsc from '../../public/data/cpsc.json';
 import nhtsa from '../../public/data/nhtsa.json';
+import { fullCpscList } from '../fixtures/cpsc-list';
 
 type Handler = (url: string) => { status: number; body: unknown } | 'network-error';
 let live: Handler;
@@ -73,7 +74,7 @@ describe('what the page says when it has no notice to show', () => {
   });
 
   it('a car seat under any other name: its row says so and links to NHTSA, before and after a live check', async () => {
-    live = () => ({ status: 200, body: [NEW_CPSC('Toasters')] });
+    live = () => ({ status: 200, body: fullCpscList(NEW_CPSC('Toasters')) });
     const names = ['toddler booster', 'baby car booster', 'infant travel system', 'infant car bed', 'infant bucket seat', 'Graco travel system stroller', 'Graco SnugRide 35', 'Silverado'];
     await open(); names.forEach(addItem);
     const check = () => names.forEach(name => {
@@ -180,15 +181,26 @@ describe('Check live data never takes a warning away', () => {
   });
 
   it('one lookup fails: partial, only that item is named', async () => {
-    live = url => isCpsc(url) ? { status: 200, body: [NEW_CPSC('Toasters')] } : 'network-error';
+    live = url => isCpsc(url) ? { status: 200, body: fullCpscList(NEW_CPSC('Toasters')) } : 'network-error';
     const before = await openWithWarnings(); press('Check live data');
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Some live lookups failed'));
     expect(liveStatus()).toHaveTextContent('Not looked up: 2018 Ford F-150.');
     expectKept(before);
   });
 
+  it('a truncated CPSC list keeps existing warnings, adds readable notices and names unchecked products', async () => {
+    live = url => ({ status: 200, body: isCpsc(url) ? [NEW_CPSC('Infant Cribs')] : { results: [NEW_NHTSA()] } });
+    const before = await openWithWarnings(); addItem('electric kettle'); press('Check live data');
+    await waitFor(() => expect(liveStatus()).not.toBeNull());
+    expectKept(before);
+    expect(more('infant crib')).toBe(before.crib + 1);
+    expect(liveStatus()).toHaveTextContent('Some live lookups failed');
+    expect(liveStatus()).toHaveTextContent('Not looked up: infant crib, electric kettle.');
+    expect(row('electric kettle').getByText('Not checked')).toBeInTheDocument();
+  });
+
   it('a notice that cannot be read: the readable ones are kept, and the lookup does not count as done', async () => {
-    live = () => ({ status: 200, body: [NEW_CPSC('Electric Toasters'), { RecallID: 1 }] });
+    live = () => ({ status: 200, body: fullCpscList(NEW_CPSC('Electric Toasters'), { RecallID: 1 }) });
     await open(); addItem('electric toaster'); addItem('garden hose'); press('Check live data');
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Some live lookups failed'));
     expect(within(activeRecalls()).getByText('electric toaster')).toBeInTheDocument();
@@ -196,7 +208,7 @@ describe('Check live data never takes a warning away', () => {
   });
 
   it('no vehicle in the list: NHTSA is not asked, and its saved notices stay', async () => {
-    live = () => ({ status: 200, body: [NEW_CPSC('Toasters')] });
+    live = () => ({ status: 200, body: fullCpscList(NEW_CPSC('Toasters')) });
     await open(); addItem('infant crib'); press('Check live data');
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
     expect(calledUrls().every(isCpsc)).toBe(true);
@@ -205,7 +217,7 @@ describe('Check live data never takes a warning away', () => {
   });
 
   it('success adds the new notice to the saved ones', async () => {
-    live = url => ({ status: 200, body: isCpsc(url) ? [NEW_CPSC('Infant Cribs')] : { results: [NEW_NHTSA()] } });
+    live = url => ({ status: 200, body: isCpsc(url) ? fullCpscList(NEW_CPSC('Infant Cribs')) : { results: [NEW_NHTSA()] } });
     const before = await openWithWarnings(); press('Check live data');
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
     expect(more('infant crib')).toBe(before.crib + 1);
@@ -215,7 +227,7 @@ describe('Check live data never takes a warning away', () => {
 
 describe('Check live data: what it says about each item', () => {
   it('fetches the CPSC list once and sends no item name', async () => {
-    live = () => ({ status: 200, body: [NEW_CPSC('Toasters')] });
+    live = () => ({ status: 200, body: fullCpscList(NEW_CPSC('Toasters')) });
     await open(); addItem('infant crib'); addItem('electric kettle'); addItem('car seat adapter'); press('Check live data');
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
     expect(calledUrls()).toEqual(['https://www.saferproducts.gov/RestWebServices/Recall?format=json']);
@@ -250,7 +262,7 @@ describe('Check live data: what it says about each item', () => {
   });
 
   it('a notice found live is still there after a reload; Reset clears it', async () => {
-    live = () => ({ status: 200, body: [NEW_CPSC('Electric Toasters'), NEW_CPSC('Garden Hoses', 99002)] });
+    live = () => ({ status: 200, body: fullCpscList(NEW_CPSC('Electric Toasters'), NEW_CPSC('Garden Hoses', 99002)) });
     await open(); addItem('electric toaster'); press('Check live data');
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
     await waitFor(() => expect(JSON.parse(localStorage.getItem('cursed-objects-v1')!).live).toHaveLength(1));
@@ -266,7 +278,7 @@ describe('what the browser keeps', () => {
 
   it('a saved notice that CPSC extended under the same number still warns after a reload', async () => {
     const old = cpsc.records.find(r => r.productNames.length > 0)!;
-    live = () => ({ status: 200, body: [{ ...NEW_CPSC('Electric Toasters'), RecallID: Number(old.id), RecallNumber: old.id }] });
+    live = () => ({ status: 200, body: fullCpscList({ ...NEW_CPSC('Electric Toasters'), RecallID: Number(old.id), RecallNumber: old.id }) });
     await open(); addItem('electric toaster'); press('Check live data');
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
     await waitFor(() => expect(stored().live).toHaveLength(1));
@@ -440,7 +452,7 @@ describe('wording and links that carry the warning', () => {
   });
 
   it('a product compared without a match: "No product notice matched", and that it does not mean safe', async () => {
-    live = () => ({ status: 200, body: [NEW_CPSC('Toasters')] });
+    live = () => ({ status: 200, body: fullCpscList(NEW_CPSC('Toasters')) });
     await open(); addItem('electric kettle'); press('Check live data');
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
     const r = row('electric kettle');
@@ -479,7 +491,7 @@ describe('wording and links that carry the warning', () => {
   });
 
   it('after a successful live check a name that may be a car seat still leads to NHTSA', async () => {
-    live = () => ({ status: 200, body: [NEW_CPSC('Hair dryer car booster')] });
+    live = () => ({ status: 200, body: fullCpscList(NEW_CPSC('Hair dryer car booster')) });
     await open(); addItem('car booster'); addItem('Graco SnugRide 35'); press('Check live data');
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded'));
     for (const name of ['car booster', 'Graco SnugRide 35']) {
@@ -489,7 +501,7 @@ describe('wording and links that carry the warning', () => {
   });
 
   it('Reset forgets that a live check was made', async () => {
-    live = () => ({ status: 200, body: [NEW_CPSC('Toasters')] });
+    live = () => ({ status: 200, body: fullCpscList(NEW_CPSC('Toasters')) });
     await open(); press('Load demo home'); press('Check live data');
     await waitFor(() => expect(liveStatus()).not.toHaveTextContent('Checking'));
     press('Reset'); press('Load demo home');
@@ -500,7 +512,7 @@ describe('wording and links that carry the warning', () => {
 
   it('Reset also forgets it for the demo home, whose items come back under the same ids', async () => {
     snapshotOk = url => url.includes('cpsc');
-    live = url => ({ status: 200, body: isCpsc(url) ? [NEW_CPSC('Toasters')] : { results: [] } });
+    live = url => ({ status: 200, body: isCpsc(url) ? fullCpscList(NEW_CPSC('Toasters')) : { results: [] } });
     const unchecked = () => screen.getByRole('region', { name: 'What this page did not check' }).textContent;
     await open(); press('Load demo home'); const before = unchecked();
     press('Check live data');
