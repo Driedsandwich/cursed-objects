@@ -40,6 +40,8 @@ npm test           # run the full test suite
 
 The `public/data/` snapshots are committed to the repository (CPSC: 1,534 nursery and household records, NHTSA: 30 vehicle records, fetched 2026-12-03). `npm run build:data` regenerates them from the live APIs and requires a network connection. The production build uses only the committed snapshots.
 
+If a fetch fails or the command detects incomplete or unreadable data, it reports the problem and exits with an error without changing either snapshot. It writes both new snapshots to temporary files before replacing the saved copies.
+
 ### Deploy
 
 ```bash
