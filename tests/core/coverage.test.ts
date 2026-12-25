@@ -17,7 +17,7 @@ describe('assessCoverage', () => {
     for (const item of [
       { ...general('Example car seat'), category: 'car-seat' as const },
       general('rear-facing infant car seat'), general('Carseat'), general('convertible car-seat'),
-      general('booster seat'), general('child safety seat'), general('convertible seat'), general('Graco SnugRide 35 infant seat'),
+      general('booster seat'), general('child safety seat'), general('convertible seat'), general('Evenflo rear-facing'), general('Graco SnugRide 35 infant seat'),
     ]) {
       expect(assessCoverage(item, base)).toBe('car-seat');
       expect(assessCoverage(item, { ...base, matched: true, answeredLive: true })).toBe('car-seat');
@@ -42,7 +42,7 @@ describe('assessCoverage', () => {
   });
 
   it('separates a covered product with no matching notice', () => {
-    expect(assessCoverage(general('Cribs white'), base)).toBe('no-match');
+    expect(assessCoverage(general('white Cribs'), base)).toBe('no-match');
     expect(assessCoverage(general('electric toaster'), { ...base, answeredLive: true })).toBe('no-match');
   });
 
@@ -58,13 +58,36 @@ describe('assessCoverage', () => {
     for (const name of ['mini crib', 'smart crib', 'affordable crib']) expect(assessCoverage(general(name), base)).toBe('no-match');
   });
 
-  it('a notice that matched a product outside the saved copy is not a full check', () => {
-    expect(assessCoverage(general('laptop battery'), { ...base, matched: true })).toBe('item-partly');
-    expect(assessCoverage(general('laptop battery'), { ...base, matched: true, answeredLive: true })).toBeNull();
+  it('a word for whom it is made does not make a product covered', () => {
+    for (const name of ['toddler helmet', 'baby powder', 'infant formula', 'baby monitor']) {
+      expect(assessCoverage(general(name), base)).toBe('item-outside');
+      expect(assessCoverage(general(name), { ...base, matched: true })).toBe('item-partly');
+    }
   });
 
-  it('returns null for a matched item', () => {
-    expect(assessCoverage(general('infant crib'), { ...base, matched: true })).toBeNull();
+  it('a notice that matched a product outside the saved copy is not a full check', () => {
+    expect(assessCoverage(general('laptop battery'), { ...base, matched: true })).toBe('item-partly');
+    expect(assessCoverage(general('laptop battery'), { ...base, matched: true, answeredLive: true })).toBe('product-only');
+  });
+
+  it('keeps the warning, before and after a live check, on names it cannot tell from a car or a car seat', () => {
+    for (const name of ['car booster', 'pickup truck', 'Silverado 1500', 'Graco SnugRide infant carrier']) {
+      expect(assessCoverage(general(name), { ...base, matched: true })).toBe('item-partly');
+      expect(assessCoverage(general(name), { ...base, matched: true, answeredLive: true })).toBe('product-only');
+    }
+    for (const name of ['Graco SnugRide 35', 'F-150 2018']) expect(assessCoverage(general(name), { ...base, answeredLive: true })).toBe('no-match');
+  });
+
+  it('does not take the notices of a dresser for a check of a dresser lamp', () => {
+    for (const name of ['dresser lamp', 'stroller fan']) expect(assessCoverage(general(name), { ...base, matched: true })).toBe('item-partly');
+  });
+
+  it('a covered product with a notice was checked as a product; only a matched vehicle needs no note', () => {
+    for (const name of ['infant crib', 'Graco crib 3250', 'Dressers']) {
+      expect(assessCoverage(general(name), { ...base, matched: true })).toBe('product-only');
+      expect(assessCoverage(general(name), { ...base, matched: true, answeredLive: true })).toBe('product-only');
+    }
+    expect(assessCoverage(corolla, { ...base, matched: true })).toBeNull();
   });
 });
 
@@ -77,5 +100,12 @@ describe('mergeRecordLists', () => {
   it('lets the newer list win for the same record and never drops the rest', () => {
     const merged = mergeRecordLists([nhtsa('2018', 'old'), nhtsa('2020')], [nhtsa('2018', 'new')]);
     expect(merged.map(r => r.title).sort()).toEqual(['LIGHTS', 'new']);
+  });
+
+  it('a reworded notice keeps the names it was known by, so it still matches', () => {
+    const before = { ...nhtsa('2018', 'Infant Cribs Recalled'), source: 'cpsc' as const, productNames: ['Drop-side bed'] };
+    const [merged] = mergeRecordLists([before], [{ ...before, title: 'Acme Recall Expanded', productNames: [] }]);
+    expect(merged!.title).toBe('Acme Recall Expanded');
+    expect(merged!.productNames).toEqual(['Drop-side bed', 'Infant Cribs Recalled']);
   });
 });

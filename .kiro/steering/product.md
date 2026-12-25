@@ -6,7 +6,7 @@ inclusion: always
 
 ## Purpose
 
-Recalled products linger in homes because recall notices rarely reach the original owner. Cursed Objects lets US households check their belongings against live US government recall data and see which items are "haunted" by an open recall.
+Recalled products linger in homes because recall notices rarely reach the original owner. Cursed Objects lets US households check their belongings against US government recall data (a saved copy, plus a live lookup on request) and see which items are "haunted" by an open recall.
 
 ## Target Users
 
@@ -47,11 +47,11 @@ Matches appear as **ghosts** on a haunted house floor plan. Ghost strength refle
 3. **Injury** — moderate.
 4. **Other** — faint.
 
-Completing the official remedy steps (refund, repair, or replacement) **exorcises the ghost** and marks the item resolved.
+Completing the official remedy steps (refund, repair, or replacement) **exorcises the ghost** of that notice. Other notices for the same item stay open.
 
 ## Principles
 
-- **No login.** All user data lives in `localStorage`; nothing leaves the browser.
+- **No login.** All user data lives in `localStorage`. The live lookup downloads the whole CPSC list, so product names are not sent; a vehicle's make, model and year go to NHTSA.
 - **Official links always present.** Every recall match shows a direct link to the government recall page.
 - **Never overstate certainty.** Confidence tiers are displayed clearly; copy never implies a confirmed danger that isn't confirmed.
 - **Not a legal notice.** Prominent disclaimer that the app is a convenience tool, not a substitute for official CPSC or NHTSA recall notices.

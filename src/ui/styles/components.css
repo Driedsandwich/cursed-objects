@@ -594,7 +594,6 @@
 
 .coverage__name {
   font-weight: 600;
-  margin-right: var(--space-2);
   overflow-wrap: anywhere;
 }
 

@@ -67,7 +67,7 @@ function nhtsaLookups(items: UserItem[]): Lookup[] {
 }
 
 async function run({ url, items, entries, normalise }: Lookup): Promise<LiveResult> {
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(90_000) });
   const records: RecallRecord[] = [];
   let unreadable = 0;
   for (const entry of entries(res.status, await res.json())) {

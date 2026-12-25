@@ -19,6 +19,7 @@ export type Coverage =
   | 'maybe-vehicle'        // typed as a product, but the name looks like a car
   | 'item-outside'         // product type not in the saved copy, not looked up live
   | 'item-partly'          // same, but a notice in the saved copy happened to match
+  | 'product-only'         // compared with product notices, and at least one matched
   | 'no-match';            // compared with the notices; none matched
 
 export interface CoverageContext {
@@ -47,14 +48,19 @@ function looksLikeVehicle(name: string): boolean {
   return CAR_MAKE.test(name) || (MODEL_YEAR.test(name) && AMBIGUOUS_MAKE.test(name));
 }
 
-function isInSnapshotScope(name: string): boolean {
-  return SNAPSHOT_TERMS.some(term => new RegExp(`\\b${term}s?\\b`, 'i').test(name));
+/**
+ * True when the item itself is a product the saved copy covers: "Graco crib 3250", but not
+ * "dresser lamp", nor "toddler helmet": the copy holds only the helmets whose notice says "toddler".
+ */
+function isCoveredProduct(name: string): boolean {
+  const withoutModelNumber = name.toLowerCase().split(/[^a-z0-9-]+/).filter(w => w !== '' && !/\d/.test(w)).join(' ');
+  return SNAPSHOT_TERMS.some(term => new RegExp(`\\b${term}s?$`).test(withoutModelNumber));
 }
 
 /**
- * What the page must say about an item besides its matches. null: a notice matched, nothing to add.
- * Car seats, cars typed as products, and products outside the saved copy get a note even when
- * a notice matched, because that notice is not a check of the thing itself.
+ * What the page must say about an item besides its matches. Only a vehicle that matched gets null.
+ * A typed name never does: "toddler booster" and "infant travel system" are car seats too, and no
+ * word list finds them all, so every typed name carries the note that car seats were not checked.
  */
 export function assessCoverage(item: UserItem, ctx: CoverageContext): Coverage | null {
   if (isCarSeat(item)) return 'car-seat';
@@ -66,9 +72,9 @@ export function assessCoverage(item: UserItem, ctx: CoverageContext): Coverage |
   if (looksLikeVehicle(item.name)) return 'maybe-vehicle';
   if (!ctx.answeredLive) {
     if (!ctx.cpscLoaded) return 'not-loaded';
-    if (!isInSnapshotScope(item.name)) return ctx.matched ? 'item-partly' : 'item-outside';
+    if (!isCoveredProduct(item.name)) return ctx.matched ? 'item-partly' : 'item-outside';
   }
-  return ctx.matched ? null : 'no-match';
+  return ctx.matched ? 'product-only' : 'no-match';
 }
 
 /** One NHTSA campaign can cover several vehicles, so its number alone does not identify a record. */
@@ -76,9 +82,18 @@ export function recordKey(r: RecallRecord): string {
   return [r.source, r.id, r.make ?? '', r.vehicleModel ?? '', r.modelYear ?? ''].join('|').toUpperCase();
 }
 
-/** Union of both lists; for the same record the newer one wins. */
+/**
+ * Union of both lists. For the same record the newer one wins, but it keeps the older names:
+ * a reworded notice must not stop matching an item it already warned about.
+ */
 export function mergeRecordLists(older: RecallRecord[], newer: RecallRecord[]): RecallRecord[] {
   const byKey = new Map<string, RecallRecord>();
-  for (const r of [...older, ...newer]) byKey.set(recordKey(r), r);
+  for (const r of older) byKey.set(recordKey(r), r);
+  for (const r of newer) {
+    const before = byKey.get(recordKey(r));
+    const names = new Set([...(r.productNames ?? []), ...(before?.productNames ?? [])]);
+    if (before !== undefined && before.title !== r.title) names.add(before.title);
+    byKey.set(recordKey(r), before === undefined ? r : { ...r, productNames: [...names] });
+  }
   return [...byKey.values()];
 }

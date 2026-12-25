@@ -24,7 +24,7 @@ export function ExorcisedList({ exorcised, items, openCounts = {} }: ExorcisedLi
         {rows.map(({ item, handled, open }) => (
           <li key={item.id} className="exorcised-list__item">
             <span className="exorcised-list__checkmark" aria-hidden="true">✓</span>
-            {item.name}: {notices(handled)} handled{open > 0 && <strong>, {open} still open</strong>}
+            <span>{item.name}: {notices(handled)} handled{open > 0 && <strong>, {open} still open</strong>}</span>
           </li>
         ))}
       </ul>

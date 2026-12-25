@@ -21,7 +21,7 @@ import type { RecallMatch, RecallRecord } from '../../src/core/types';
 import type { Room, RoomAssignment } from './lib/storage';
 
 export default function App() {
-  const { state, saved, records, addItem, addItems, exorcise, tickStep, untickStep, resetState, mergeRecords } = useAppState();
+  const { state, saved, records, kept, addItem, addItems, exorcise, tickStep, untickStep, resetState, mergeRecords } = useAppState();
   const [selectedMatch, setSelectedMatch] = useState<RecallMatch | null>(null);
   const [answeredLive, setAnsweredLive] = useState<ReadonlySet<string>>(new Set());
   const [resetCount, setResetCount] = useState(0);
@@ -31,7 +31,7 @@ export default function App() {
   // One ghost per item: the most severe notice. The rest are counted, not drawn.
   const { top: matches, counts: noticeCounts } = topMatchPerItem(openMatches);
 
-  // Every item the page did not really check is listed with the reason, so silence is never read as
+  // Every item is listed with what was not checked about it, so silence is never read as
   // "no recall". Handling a notice does not remove the item from this list.
   const uncovered: UncoveredItem[] = saved === null ? [] : state.items
     .flatMap(item => {
@@ -43,7 +43,7 @@ export default function App() {
       });
       return coverage === null ? [] : [{ item, coverage }];
     });
-  const uncheckedItemIds = uncovered.filter(u => u.coverage !== 'no-match').map(u => u.item.id);
+  const uncheckedItemIds = uncovered.filter(u => u.coverage !== 'no-match' && u.coverage !== 'product-only').map(u => u.item.id);
 
   // Listen for live records merged from LiveRefreshButton
   useEffect(() => {
@@ -100,7 +100,15 @@ export default function App() {
         />
       </div>
 
-      <SummaryBar matches={matches} tickedSteps={state.tickedSteps} uncheckedCount={uncheckedItemIds.length} />
+      {kept !== 'all' && (
+        <p className="scope-note" role="alert">
+          {kept === 'household'
+            ? 'Your browser has no room for the notices found live. They will be gone when you reload this page: open the official links now, or press “Check live data” again next time.'
+            : 'Your browser does not let this page save anything. Your list and the notices found live will be gone when you reload this page.'}
+        </p>
+      )}
+
+      <SummaryBar matches={matches} moreCount={openMatches.length - matches.length} tickedSteps={state.tickedSteps} uncheckedCount={uncheckedItemIds.length} />
 
       <HauntedHouse
         matches={matches}

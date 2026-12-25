@@ -8,7 +8,12 @@ export interface UncoveredItem {
   coverage: Coverage;
 }
 
-const TEXT: Record<Coverage, { label: string; text: string; href: string; link: string }> = {
+/** Said for every typed name: the page cannot tell which of them are cars, car seats, food or medicine. */
+const NOT_A_PRODUCT_CHECK = 'Food, medicine and cosmetics are not in this data. A car, a car part or a child car seat was not checked:';
+
+interface Note { label: string; text: string; href: string; link: string; alsoNhtsa?: string }
+
+const TEXT: Record<Coverage, Note> = {
   'car-seat': {
     label: 'Not checked',
     text: 'This page cannot check child car seats. On the official NHTSA page, choose “Car Seat” and search by brand or model.',
@@ -36,42 +41,58 @@ const TEXT: Record<Coverage, { label: string; text: string; href: string; link: 
   },
   'item-partly': {
     label: 'Only partly checked',
-    text: 'The saved copy does not cover this kind of product. The notice shown may be about something else, and others may be missing. Press “Check live data”, or search the official CPSC page.',
-    href: CPSC_RECALLS_URL, link: 'Check at CPSC',
+    text: 'The saved copy may not cover this kind of product. The notice shown may be about something else, and others may be missing. Press “Check live data”, or search the official CPSC page.',
+    href: CPSC_RECALLS_URL, link: 'Check at CPSC', alsoNhtsa: NOT_A_PRODUCT_CHECK,
   },
   'item-outside': {
     label: 'Not checked',
     text: 'The saved copy does not cover this kind of product. Press “Check live data”, or search the official CPSC page.',
-    href: CPSC_RECALLS_URL, link: 'Check at CPSC',
+    href: CPSC_RECALLS_URL, link: 'Check at CPSC', alsoNhtsa: NOT_A_PRODUCT_CHECK,
+  },
+  'product-only': {
+    label: 'Checked as a product only',
+    text: 'Compared by name with the CPSC product notices this page holds. The notice shown may be about something else, and others may be missing.',
+    href: CPSC_RECALLS_URL, link: 'Check at CPSC', alsoNhtsa: NOT_A_PRODUCT_CHECK,
   },
   'no-match': {
     label: 'Nothing found',
     text: 'No notice this page holds matched this name. That does not mean the product is safe. Try the plain product name (“crib”), or search the official CPSC page by brand and model.',
-    href: CPSC_RECALLS_URL, link: 'Check at CPSC',
+    href: CPSC_RECALLS_URL, link: 'Check at CPSC', alsoNhtsa: NOT_A_PRODUCT_CHECK,
   },
 };
 
 export function CoverageList({ items }: { items: UncoveredItem[] }) {
   if (items.length === 0) return null;
+  // Items that get the same note share one entry, so the list stays short enough to read.
+  const groups = new Map<string, { note: Note; items: UserItem[] }>();
+  for (const { item, coverage } of items) {
+    const forNhtsa = coverage === 'not-loaded' && item.category === 'vehicle';
+    const note = forNhtsa ? { ...TEXT[coverage], href: NHTSA_RECALLS_URL, link: 'Check at NHTSA' } : TEXT[coverage];
+    const key = `${coverage}|${note.href}`;
+    groups.set(key, { note, items: [...(groups.get(key)?.items ?? []), item] });
+  }
   return (
-    <section className="coverage" aria-label="Not checked or nothing found">
-      <h2 className="coverage__heading">Not checked, or nothing found</h2>
+    <section className="coverage" aria-label="What this page did not check">
+      <h2 className="coverage__heading">What this page did not check</h2>
       <ul className="coverage__items">
-        {items.map(({ item, coverage }) => {
-          const { label, text, href, link } = coverage === 'not-loaded' && item.category === 'vehicle'
-            ? { ...TEXT['not-loaded'], href: NHTSA_RECALLS_URL, link: 'Check at NHTSA' }
-            : TEXT[coverage];
-          return (
-            <li key={item.id} className="coverage__item">
-              <span className="coverage__name">{item.name}</span>
-              <span className="badge badge--coverage">{label}</span>
-              <p className="coverage__text">
-                {text}{' '}
-                <a href={href} target="_blank" rel="noopener noreferrer">{link} ↗</a>
-              </p>
-            </li>
-          );
-        })}
+        {[...groups].map(([key, { note: { label, text, href, link, alsoNhtsa }, items: named }]) => (
+          <li key={key} className="coverage__item">
+            <span className="badge badge--coverage">{label}</span>{' '}
+            {named.map((item, i) => (
+              <React.Fragment key={item.id}>
+                {i > 0 && ', '}
+                <span className="coverage__name">{item.name}</span>
+              </React.Fragment>
+            ))}
+            <p className="coverage__text">
+              {text}{' '}
+              <a href={href} target="_blank" rel="noopener noreferrer">{link} ↗</a>
+              {alsoNhtsa !== undefined && (
+                <>{' '}{alsoNhtsa}{' '}<a href={NHTSA_RECALLS_URL} target="_blank" rel="noopener noreferrer">Check at NHTSA ↗</a></>
+              )}
+            </p>
+          </li>
+        ))}
       </ul>
     </section>
   );

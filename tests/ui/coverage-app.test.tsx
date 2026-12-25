@@ -41,7 +41,7 @@ function addVehicle(year: string, make: string, model: string) {
 }
 function addSeat() { type('Seat model', 'Example'); type('Manufacture date', '2024-05-01'); press('Add car seat'); }
 const row = (name: string) => {
-  const list = screen.getByRole('region', { name: 'Not checked or nothing found' });
+  const list = screen.getByRole('region', { name: 'What this page did not check' });
   return within(within(list).getByText(name).closest('li')!);
 };
 const activeRecalls = () => screen.getByRole('region', { name: 'Active recalls' });
@@ -65,10 +65,40 @@ describe('what the page says when it has no notice to show', () => {
     expect(activeRecalls()).toHaveTextContent(/does not mean/i);
   });
 
-  it('a covered product still shows its notices and no "not checked" row', async () => {
+  it('a covered product shows its notices, and still says that a car seat was not checked', async () => {
     await open(); addItem('infant crib');
     expect(within(activeRecalls()).getByText('infant crib')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Not checked or nothing found' })).toBeNull();
+    expect(row('infant crib').getByText('Checked as a product only')).toBeInTheDocument();
+    expect(document.querySelector('.summary-bar')).not.toHaveTextContent(/not checked/);
+  });
+
+  it('a car seat under any other name: its row says so and links to NHTSA, before and after a live check', async () => {
+    live = () => ({ status: 200, body: [NEW_CPSC('Toasters')] });
+    const names = ['toddler booster', 'baby car booster', 'infant travel system', 'infant car bed', 'infant bucket seat', 'Graco travel system stroller', 'Graco SnugRide 35', 'Silverado'];
+    await open(); names.forEach(addItem);
+    const check = () => names.forEach(name => {
+      expect(row(name).getByText(/child car seat was not checked/)).toBeInTheDocument();
+      expect(row(name).getByRole('link', { name: /NHTSA/ })).toHaveAttribute('href', 'https://www.nhtsa.gov/recalls');
+    });
+    check(); press('Check live data');
+    await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
+    check();
+  });
+
+  it('food and medicine are said not to be in the data', async () => {
+    await open(); addItem('infant formula');
+    expect(row('infant formula').getByText('Not checked')).toBeInTheDocument();
+    expect(row('infant formula').getByText(/food, medicine and cosmetics are not in this data/i)).toBeInTheDocument();
+  });
+
+  it('items with the same note share one entry', async () => {
+    await open(); addItem('electric kettle'); addItem('garden hose');
+    expect(row('electric kettle').getByText('garden hose')).toBeInTheDocument();
+  });
+
+  it('the summary counts every open notice, not only the ones shown', async () => {
+    await open(); addVehicle('2018', 'Ford', 'F-150');
+    expect(document.querySelector('.summary-bar')).toHaveTextContent(`the 1 notice shown, and ${more('2018 Ford F-150')} more open`);
   });
 
   it('states the date and the range of the saved copy', async () => {
@@ -90,6 +120,8 @@ describe('what the page says when it has no notice to show', () => {
     await open(); addItem('infant crib');
     expect(row('infant crib').getByText('Not checked')).toBeInTheDocument();
     expect(screen.getByRole('note', { name: 'What this page can check' })).toHaveTextContent(/did not load/i);
+    press('Reset'); addItem('infant crib');
+    expect(row('infant crib').getByText('Not checked')).toBeInTheDocument();
   });
 
   it('data left empty by an earlier visit is loaded again', async () => {
@@ -221,11 +253,56 @@ describe('Check live data: what it says about each item', () => {
     live = () => ({ status: 200, body: [NEW_CPSC('Electric Toasters'), NEW_CPSC('Garden Hoses', 99002)] });
     await open(); addItem('electric toaster'); press('Check live data');
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
-    expect(JSON.parse(localStorage.getItem('cursed-objects-v1')!).live).toHaveLength(1);
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('cursed-objects-v1')!).live).toHaveLength(1));
     cleanup(); await open();
     expect(within(activeRecalls()).getByText('electric toaster')).toBeInTheDocument();
     press('Reset'); addItem('electric toaster');
     expect(row('electric toaster').getByText('Not checked')).toBeInTheDocument();
+  });
+});
+
+describe('what the browser keeps', () => {
+  const stored = () => JSON.parse(localStorage.getItem('cursed-objects-v1')!);
+
+  it('a saved notice that CPSC extended under the same number still warns after a reload', async () => {
+    const old = cpsc.records.find(r => r.productNames.length > 0)!;
+    live = () => ({ status: 200, body: [{ ...NEW_CPSC('Electric Toasters'), RecallID: Number(old.id), RecallNumber: old.id }] });
+    await open(); addItem('electric toaster'); press('Check live data');
+    await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
+    await waitFor(() => expect(stored().live).toHaveLength(1));
+    cleanup(); await open();
+    expect(within(activeRecalls()).getByText('electric toaster')).toBeInTheDocument();
+  });
+
+  it('live notices kept by an earlier version still warn', async () => {
+    const found = { ...cpsc.records[0]!, id: '99009', title: 'Acme Recalls Electric Toasters', productNames: ['Electric Toasters'] };
+    localStorage.setItem('cursed-objects-v1', JSON.stringify({
+      items: [{ id: 'a', name: 'electric toaster', category: 'general' }, { id: 'b', name: 'infant bouncer', category: 'general' }], rooms: [{ itemId: 'a', room: 'Kitchen' }],
+      exorcised: [], tickedSteps: {}, snapshot: { cpsc: [...cpsc.records.slice(0, 5), found], nhtsa: [] }, liveStatus: 'ok',
+    }));
+    await open();
+    expect(within(activeRecalls()).getByText('electric toaster')).toBeInTheDocument();
+    await waitFor(() => expect(stored().live.map((r: { id: string }) => r.id)).toEqual(['99009']));
+  });
+
+  it('says so when the browser cannot keep the live notices, or anything', async () => {
+    live = () => ({ status: 200, body: [NEW_CPSC('Electric Toasters')] });
+    await open(); addItem('electric toaster');
+    expect(screen.queryByRole('alert')).toBeNull();
+    let refuse = (v: string) => v.includes('99001');
+    const real = Storage.prototype.setItem;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) {
+      if (refuse(v)) throw new DOMException('full', 'QuotaExceededError');
+      real.call(this, k, v);
+    });
+    press('Check live data');
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/no room for the notices found live/));
+    refuse = () => true;
+    addItem('lamp');
+    expect(screen.getByRole('alert')).toHaveTextContent(/does not let this page save anything/);
+    full.mockRestore();
+    press('Reset');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 
@@ -240,7 +317,7 @@ describe('names typed as a product', () => {
     await open(); addItem('laptop battery');
     expect(within(activeRecalls()).getByText('laptop battery')).toBeInTheDocument();
     expect(row('laptop battery').getByText('Only partly checked')).toBeInTheDocument();
-    expect(row('laptop battery').getByRole('link')).toHaveAttribute('href', 'https://www.cpsc.gov/Recalls');
+    expect(row('laptop battery').getAllByRole('link').map(l => l.getAttribute('href'))).toEqual(['https://www.cpsc.gov/Recalls', 'https://www.nhtsa.gov/recalls']);
   });
 
   it('"No active recall matches" is never shown', async () => {
@@ -276,7 +353,7 @@ describe('Exorcise handles one notice, not the whole item', () => {
     await open(); addVehicle('2018', 'Acme', 'Rover'); press('Check live data');
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
     exorciseTop('2018 Acme Rover');
-    expect(screen.queryByRole('region', { name: 'Not checked or nothing found' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'What this page did not check' })).toBeNull();
     expect(activeRecalls()).toHaveTextContent(/you marked every one/i);
     expect(activeRecalls()).toHaveTextContent(/does not mean/i);
     live = () => ({ status: 200, body: { results: [NEW_NHTSA({ Make: 'ACME', Model: 'ROVER', NHTSACampaignNumber: '99V002000' })] } });
@@ -298,12 +375,14 @@ describe('wording and links that carry the warning', () => {
     expect(within(form).getByRole('link')).toHaveAttribute('href', 'https://www.nhtsa.gov/recalls');
   });
 
-  it('a covered product without a notice: "Nothing found", and that it does not mean safe', async () => {
-    await open(); addItem('baby zorblax');
-    const r = row('baby zorblax');
+  it('a product compared without a match: "Nothing found", and that it does not mean safe', async () => {
+    live = () => ({ status: 200, body: [NEW_CPSC('Toasters')] });
+    await open(); addItem('electric kettle'); press('Check live data');
+    await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
+    const r = row('electric kettle');
     expect(r.getByText('Nothing found')).toBeInTheDocument();
     expect(r.getByText(/does not mean the product is safe/i)).toBeInTheDocument();
-    expect(r.getByRole('link')).toHaveAttribute('href', 'https://www.cpsc.gov/Recalls');
+    expect(r.getAllByRole('link').map(l => l.getAttribute('href'))).toEqual(['https://www.cpsc.gov/Recalls', 'https://www.nhtsa.gov/recalls']);
     expect(document.querySelector('.summary-bar')).toBeNull();
   });
 
@@ -329,8 +408,20 @@ describe('wording and links that carry the warning', () => {
 
   it('every product the note names is really covered', async () => {
     await open();
-    for (const name of ['dresser', 'bunk bed', 'space heater', 'pressure cooker', 'power bank', 'hair dryer', 'high chair', 'stroller', 'crib']) addItem(name);
-    expect(screen.queryByRole('region', { name: 'Not checked or nothing found' })).toBeNull();
+    for (const name of ['dresser', 'bunk bed', 'space heater', 'pressure cooker', 'power bank', 'hair dryer', 'high chair', 'stroller', 'crib']) {
+      addItem(name);
+      expect(row(name).getByText('Checked as a product only')).toBeInTheDocument();
+    }
+  });
+
+  it('after a successful live check a name that may be a car seat still leads to NHTSA', async () => {
+    live = () => ({ status: 200, body: [NEW_CPSC('Hair dryer car booster')] });
+    await open(); addItem('car booster'); addItem('Graco SnugRide 35'); press('Check live data');
+    await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded'));
+    for (const name of ['car booster', 'Graco SnugRide 35']) {
+      expect(row(name).getByText(/child car seat was not checked/)).toBeInTheDocument();
+      expect(row(name).getByRole('link', { name: /NHTSA/ })).toHaveAttribute('href', 'https://www.nhtsa.gov/recalls');
+    }
   });
 
   it('Reset forgets that a live check was made', async () => {
@@ -339,6 +430,19 @@ describe('wording and links that carry the warning', () => {
     await waitFor(() => expect(liveStatus()).not.toHaveTextContent('Checking'));
     press('Reset'); press('Load demo home');
     expect(liveStatus()).toBeNull();
+    addItem('electric toaster');
+    expect(row('electric toaster').getByText('Not checked')).toBeInTheDocument();
+  });
+
+  it('Reset also forgets it for the demo home, whose items come back under the same ids', async () => {
+    snapshotOk = url => url.includes('cpsc');
+    live = url => ({ status: 200, body: isCpsc(url) ? [NEW_CPSC('Toasters')] : { results: [] } });
+    const unchecked = () => screen.getByRole('region', { name: 'What this page did not check' }).textContent;
+    await open(); press('Load demo home'); const before = unchecked();
+    press('Check live data');
+    await waitFor(() => expect(unchecked()).not.toBe(before));
+    press('Reset'); press('Load demo home');
+    expect(unchecked()).toBe(before);
   });
 
   it('the older of the two dates is shown', async () => {

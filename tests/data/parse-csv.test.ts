@@ -55,6 +55,24 @@ describe('parseCsv — unit tests', () => {
     expect(parseCsv(csv).map(i => i.name)).toEqual(['Crib, white', '5" shelf', 'two\nlines', '5" pipe']);
   });
 
+  it('a quote that never closes does not swallow the rows after it', () => {
+    expect(parseCsv('item_name,quantity\n"infant crib,1\ndresser,1\ntoaster,1').map(i => i.name)).toEqual(['infant crib', 'dresser', 'toaster']);
+  });
+
+  it('a stray quote that a later quote closes does not swallow the rows between them', () => {
+    const names = ['infant crib', 'space heater', 'bunk bed'];
+    expect(parseCsv('id,item_name,quantity\n1,"infant crib,1\n2,space heater,1\n3,"bunk bed",1').map(i => i.name)).toEqual(names);
+    expect(parseCsv('id,item_name,quantity\n1,"infant crib,1\n2,space heater,1\n3,bunk bed",1').map(i => i.name)).toEqual(names);
+  });
+
+  it('the same in another column', () => {
+    expect(parseCsv('note,item_name\n"gift,crib\n"for me",lamp').map(i => i.name)).toEqual(['crib', 'lamp']);
+  });
+
+  it('a line break in another column leaves the names alone', () => {
+    expect(parseCsv('note,item_name\n"a, b\nc, d","Crib, white"\n,lamp').map(i => i.name)).toEqual(['Crib, white', 'lamp']);
+  });
+
   it('counts the rows it leaves out', () => {
     expect(readCsv('id,item_name\n1,\n2,crib\n\n').skipped).toBe(1);
   });

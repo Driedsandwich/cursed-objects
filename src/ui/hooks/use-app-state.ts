@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import type { UserItem, RecallRecord } from '../../../src/core/types';
 import {
   type AppState,
+  type Kept,
   type RoomAssignment,
   type Room,
   emptyState,
@@ -19,6 +20,8 @@ interface UseAppState {
   saved: LoadedSnapshot | null;
   /** The committed copy plus everything live lookups found. */
   records: RecallRecord[];
+  /** What the browser stored at the last change. */
+  kept: Kept;
   addItem: (item: UserItem, room: Room) => void;
   addItems: (items: UserItem[], rooms: RoomAssignment[]) => void;
   exorcise: (matchKey: string) => void;
@@ -31,6 +34,7 @@ interface UseAppState {
 export function useAppState(): UseAppState {
   const [state, setState] = useState<AppState>(() => loadState() ?? emptyState());
   const [saved, setSaved] = useState<LoadedSnapshot | null>(null);
+  const [kept, setKept] = useState<Kept>('all');
 
   useEffect(() => {
     loadSnapshot().then(setSaved);
@@ -42,17 +46,18 @@ export function useAppState(): UseAppState {
     [saved, state.live],
   );
 
-  // Of the live notices, store only those the saved copy lacks and an item needs on the next visit.
+  // Of the live notices, store only those an item needs on the next visit: the ones the saved copy
+  // lacks, and the ones it holds with other words (CPSC extends a notice under the same number).
   const liveToStore = useMemo(() => {
     if (saved === null) return state.live;
-    const inSaved = new Set([...saved.cpsc, ...saved.nhtsa].map(recordKey));
-    const extra = state.live.filter(r => !inSaved.has(recordKey(r)));
+    const inSaved = new Map([...saved.cpsc, ...saved.nhtsa].map(r => [recordKey(r), JSON.stringify(r)]));
+    const extra = state.live.filter(r => inSaved.get(recordKey(r)) !== JSON.stringify(r));
     return [...new Set(matchAll(state.items, extra).map(m => m.recall))];
   }, [saved, state.live, state.items]);
 
   // Persist on every state change
   useEffect(() => {
-    saveState({ ...state, live: liveToStore });
+    setKept(saveState({ ...state, live: liveToStore }));
   }, [state, liveToStore]);
 
   const addItem = useCallback((item: UserItem, room: Room) => {
@@ -118,5 +123,5 @@ export function useAppState(): UseAppState {
     setState(prev => ({ ...prev, live: mergeRecordLists(prev.live, found) }));
   }, []);
 
-  return { state, saved, records, addItem, addItems, exorcise, tickStep, untickStep, resetState, mergeRecords };
+  return { state, saved, records, kept, addItem, addItems, exorcise, tickStep, untickStep, resetState, mergeRecords };
 }

@@ -174,6 +174,8 @@ using the `SEVERITY_RANK` exported from `src/core/summary`.
 "N remedy steps left across M active recalls"
 where N is the total unchecked steps across all active matches and M is the count of distinct active recalls.
 
+*Amended 2026-12-25:* the list shows one notice per item (the most severe) and counts the others. The sentence therefore reads "N remedy steps left across the M notices shown, and K more open", so the notices that are not shown are not left out of the count.
+
 ---
 
 ## REQ-8 Persistence

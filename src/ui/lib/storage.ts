@@ -37,23 +37,31 @@ export function loadState(): AppState | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const { items, rooms, exorcised, tickedSteps, live, liveStatus } = { ...emptyState(), ...(JSON.parse(raw) as Partial<AppState>) };
-    return { items, rooms, exorcised, tickedSteps, live, liveStatus };
+    const stored = JSON.parse(raw) as Partial<AppState> & { snapshot?: { cpsc?: RecallRecord[]; nhtsa?: RecallRecord[] } };
+    const { items, rooms, exorcised, tickedSteps, live, liveStatus } = { ...emptyState(), ...stored };
+    // Earlier versions kept live notices inside `snapshot`. The next save drops what the saved copy has.
+    const earlier = [...(stored.snapshot?.cpsc ?? []), ...(stored.snapshot?.nhtsa ?? [])];
+    return { items, rooms, exorcised, tickedSteps, live: [...earlier, ...live], liveStatus };
   } catch {
     return null;
   }
 }
 
-export function saveState(state: AppState): void {
+/** What the browser kept: everything, only the household (no live notices), or nothing. */
+export type Kept = 'all' | 'household' | 'nothing';
+
+export function saveState(state: AppState): Kept {
   // If the notices do not fit, keep at least the household.
-  for (const candidate of [state, { ...state, live: [] }]) {
+  const attempts: [Kept, AppState][] = [['all', state], ['household', { ...state, live: [] }]];
+  for (const [kept, candidate] of attempts) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(candidate));
-      return;
+      return kept;
     } catch {
       // quota exceeded or private browsing
     }
   }
+  return 'nothing';
 }
 
 export function clearState(): void {
