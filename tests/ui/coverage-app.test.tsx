@@ -134,7 +134,7 @@ describe('Check live data never takes a warning away', () => {
   });
 
   it('HTTP 500: error, not an empty answer', async () => {
-    live = url => ({ status: 500, body: isCpsc(url) ? [] : { results: [] } });
+    live = url => ({ status: 500, body: isCpsc(url) ? [NEW_CPSC('Infant Cribs')] : { results: [] } });
     const before = await openWithWarnings(); press('Check live data');
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Live update failed'));
     expectKept(before);
@@ -276,6 +276,7 @@ describe('Exorcise handles one notice, not the whole item', () => {
     await open(); addVehicle('2018', 'Acme', 'Rover'); press('Check live data');
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
     exorciseTop('2018 Acme Rover');
+    expect(screen.queryByRole('region', { name: 'Not checked or nothing found' })).toBeNull();
     expect(activeRecalls()).toHaveTextContent(/you marked every one/i);
     expect(activeRecalls()).toHaveTextContent(/does not mean/i);
     live = () => ({ status: 200, body: { results: [NEW_NHTSA({ Make: 'ACME', Model: 'ROVER', NHTSACampaignNumber: '99V002000' })] } });
@@ -318,6 +319,26 @@ describe('wording and links that carry the warning', () => {
     expect(screen.getByRole('note', { name: 'What this page can check' })).toHaveTextContent('did not load (NHTSA)');
     expect(row('2018 Ford F-150').getByText('Not checked')).toBeInTheDocument();
     expect(row('2018 Ford F-150').getByRole('link')).toHaveAttribute('href', 'https://www.nhtsa.gov/recalls');
+  });
+
+  it('vehicle data missing: a vehicle outside the copy is told the data did not load, not that the copy lacks it', async () => {
+    snapshotOk = url => url.includes('cpsc');
+    await open(); addVehicle('2021', 'Toyota', 'Corolla');
+    expect(row('2021 Toyota Corolla').getByText(/did not load/i)).toBeInTheDocument();
+  });
+
+  it('every product the note names is really covered', async () => {
+    await open();
+    for (const name of ['dresser', 'bunk bed', 'space heater', 'pressure cooker', 'power bank', 'hair dryer', 'high chair', 'stroller', 'crib']) addItem(name);
+    expect(screen.queryByRole('region', { name: 'Not checked or nothing found' })).toBeNull();
+  });
+
+  it('Reset forgets that a live check was made', async () => {
+    live = () => ({ status: 200, body: [NEW_CPSC('Toasters')] });
+    await open(); press('Load demo home'); press('Check live data');
+    await waitFor(() => expect(liveStatus()).not.toHaveTextContent('Checking'));
+    press('Reset'); press('Load demo home');
+    expect(liveStatus()).toBeNull();
   });
 
   it('the older of the two dates is shown', async () => {
