@@ -16,7 +16,7 @@ export type Coverage =
   | 'not-loaded'           // there was no recall data to compare with
   | 'vehicle-outside'      // vehicle not in the saved copy, not looked up live
   | 'vehicle-empty-answer' // NHTSA answered with nothing: no recalls, or another spelling
-  | 'maybe-vehicle'        // typed as a product, but the name looks like a car
+  | 'maybe-vehicle'        // typed as a product, but the name is a model year and a car make
   | 'item-outside'         // product type not in the saved copy, not looked up live
   | 'item-partly'          // same, but a notice in the saved copy happened to match
   | 'product-only'         // compared with product notices, and at least one matched
@@ -35,17 +35,16 @@ const CAR_SEAT_NAME =
   /\b(car[\s-]?seat|booster seat|safety seat|convertible seat|(child|infant|baby|toddler) seat|child restraint|(rear|forward)[\s-]facing)s?\b/i;
 
 const CAR_MAKE =
-  /\b(acura|audi|bmw|buick|cadillac|chevrolet|chevy|chrysler|dodge|fiat|ford|gmc|honda|hyundai|infiniti|jeep|kia|land rover|lexus|mazda|mercedes|mitsubishi|nissan|pontiac|porsche|rivian|subaru|tesla|toyota|volkswagen|vw|volvo)\b/i;
-/** Makes that are also ordinary words: only a vehicle when a model year is there too. */
-const AMBIGUOUS_MAKE = /\b(genesis|jaguar|lincoln|mercury|mini|ram|saturn|smart)\b/i;
+  /\b(acura|audi|bmw|buick|cadillac|chevrolet|chevy|chrysler|dodge|fiat|ford|genesis|gmc|honda|hyundai|infiniti|jaguar|jeep|kia|land rover|lexus|lincoln|mazda|mercedes|mercury|mini|mitsubishi|nissan|pontiac|porsche|ram|rivian|saturn|smart|subaru|tesla|toyota|volkswagen|vw|volvo)\b/i;
 const MODEL_YEAR = /\b(19[5-9]|20[0-4])\d\b/;
 
 export function isCarSeat(item: UserItem): boolean {
   return item.category === 'car-seat' || CAR_SEAT_NAME.test(item.name);
 }
 
+/** A make alone is not enough: Honda sells generators and there are Jeep strollers. */
 function looksLikeVehicle(name: string): boolean {
-  return CAR_MAKE.test(name) || (MODEL_YEAR.test(name) && AMBIGUOUS_MAKE.test(name));
+  return MODEL_YEAR.test(name) && CAR_MAKE.test(name);
 }
 
 /**

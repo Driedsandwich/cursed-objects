@@ -24,6 +24,7 @@ describe('storage', () => {
       exorcised: ['1:r1'],
       tickedSteps: { '1:r1': ['step-0', 'step-1'] },
       live: [],
+      liveAt: '2026-12-25T00:00:00.000Z',
       liveStatus: 'ok',
     };
     saveState(state);

@@ -2,7 +2,7 @@ import React from 'react';
 import type { UserItem } from '../../../../src/core/types';
 
 interface ExorcisedListProps {
-  /** Handled notices, as "<item id>:<recall id>". */
+  /** Handled notices, as made by matchKey: "<item id>:…". */
   exorcised: string[];
   items: UserItem[];
   /** Notices still open, per item id. */

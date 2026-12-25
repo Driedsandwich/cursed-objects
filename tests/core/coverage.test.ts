@@ -52,10 +52,15 @@ describe('assessCoverage', () => {
   });
 
   it('recognises a car typed as a product, but not everyday words', () => {
-    for (const name of ['2018 Ford F-150', 'Toyota Corolla', '2015 Ram 1500']) {
+    for (const name of ['2018 Ford F-150', 'Honda Civic 2020', '2015 Ram 1500']) {
       expect(assessCoverage(general(name), { ...base, matched: true, answeredLive: true })).toBe('maybe-vehicle');
     }
     for (const name of ['mini crib', 'smart crib', 'affordable crib']) expect(assessCoverage(general(name), base)).toBe('no-match');
+  });
+
+  it('a car maker name on a product does not hide that the product was not checked', () => {
+    for (const name of ['Honda generator', 'Honda lawn mower', 'Toyota Corolla']) expect(assessCoverage(general(name), base)).toBe('item-outside');
+    expect(assessCoverage(general('Jeep stroller'), { ...base, matched: true })).toBe('product-only');
   });
 
   it('a word for whom it is made does not make a product covered', () => {

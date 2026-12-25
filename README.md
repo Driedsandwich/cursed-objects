@@ -8,7 +8,7 @@ A household recall checker for US families. See which of your belongings are "ha
 
 ## What it is
 
-Cursed Objects lets US households compare their belongings with a saved copy of US government recall notices from the CPSC (Consumer Product Safety Commission) and NHTSA (National Highway Traffic Safety Administration). Items with a matching notice appear as ghosts on a haunted house floor plan. The severity of the recall determines the ghost's visual intensity. Completing the official remedy steps exorcises that notice; the item's other notices stay.
+Cursed Objects lets US households compare their belongings with a saved copy of US government recall notices from the CPSC (Consumer Product Safety Commission) and NHTSA (National Highway Traffic Safety Administration). Items with a matching notice appear as ghosts on a haunted house floor plan. The severity of the recall determines the ghost's visual intensity. Completing the official remedy steps exorcises that notice; the item's other notices stay, and so does the same notice if its title or severity changes later.
 
 ## What it can and cannot check
 
@@ -16,10 +16,10 @@ Cursed Objects lets US households compare their belongings with a saved copy of 
 |---|---|---|
 | Baby and toddler products, dressers, bunk beds, space heaters, pressure cookers, power banks, hair dryers | 1,534 CPSC notices picked by these words in the title, description or product name (a few unrelated ones came along) | compared with every notice in the CPSC list |
 | Any other product | not covered; the page says **Not checked**, or **Only partly checked** when some notice happens to match | compared with every notice in the CPSC list |
-| Vehicle | 2018 Ford F-150, 2019 Toyota Camry and 2020 Honda Civic only; any other vehicle is **Not checked** | NHTSA lookup by make, model and year. An empty answer is shown as **Not confirmed**, because NHTSA answers the same way when the spelling differs |
+| Vehicle | 2018 Ford F-150, 2019 Toyota Camry and 2020 Honda Civic only; any other vehicle is **Not checked** | NHTSA lookup by make, model and year. An empty answer is shown as **Not confirmed**, because the same happens when NHTSA writes the model another way |
 | Child car seat | **cannot be checked**. An item from the car seat form, or with a name such as "infant car seat", is marked **Not checked**. A seat under another name ("Graco SnugRide 35", "toddler booster") is not recognised as one and is compared with product notices, so every typed item says that a child car seat was not checked | same |
 
-Every typed item, every car seat, and every vehicle without a matching notice is listed under **What this page did not check**, with the reason and a link to the official page. A product that did match is listed there too, as **Checked as a product only**, because the notice may be about something else. Food, medicine and cosmetics are not in this data. A car typed as a product ("2018 Ford F-150") is marked **Not checked as a vehicle**. If the recall data does not load, the page says so; if a live lookup fails, it names the items that were not looked up and keeps every notice already shown.
+Every typed item, every car seat, and every vehicle without a matching notice is listed under **What this page did not check**, with the reason and a link to the official page. A product that did match is listed there too, as **Checked as a product only**, because the notice may be about something else. Food, medicine and cosmetics are not in this data. A car typed as a product with its year ("2018 Ford F-150") is marked **Not checked as a vehicle**. If the recall data does not load, the page says so; if a live lookup fails, it names the items that were not looked up and keeps every notice already shown.
 
 ## Who it's for
 
@@ -51,7 +51,7 @@ npm run deploy     # build and publish dist/ to the gh-pages branch (GitHub Page
 - **CPSC** — Consumer Product Safety Commission via [SaferProducts.gov Recall REST API](https://www.saferproducts.gov/RestWebServices)
 - **NHTSA** — National Highway Traffic Safety Administration via [api.nhtsa.gov/recalls](https://api.nhtsa.gov/recalls/recallsByVehicle)
 
-Both APIs support CORS, so the browser can look up the current items via the "Check live data" button. The answers are added to the saved notices. When a notice is in both, the new text is shown and the old names still count for matching. Those that match your items are kept in your browser until you press **Reset**; if there is no room for them, the page says so. The CPSC API ignores its `ProductSearch` parameter and returns its whole list (10,144 notices for every term tried on 2026-12-25), so the page asks for the list once.
+Both APIs support CORS, so the browser can look up the current items via the "Check live data" button. The answers are added to the saved notices. When a notice is in both, the later text is shown and the old names still count for matching. Those that match your items are kept in your browser until you press **Reset**; if there is no room for them, the page says so. The CPSC API ignores its `ProductSearch` parameter and returns its whole list (10,144 notices for every term tried on 2026-12-25), so the page asks for the list once.
 
 ## Disclaimer
 

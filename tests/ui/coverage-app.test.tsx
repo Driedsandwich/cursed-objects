@@ -270,6 +270,7 @@ describe('what the browser keeps', () => {
     await open(); addItem('electric toaster'); press('Check live data');
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
     await waitFor(() => expect(stored().live).toHaveLength(1));
+    expect(stored().liveAt > cpsc.fetchedAt).toBe(true);
     cleanup(); await open();
     expect(within(activeRecalls()).getByText('electric toaster')).toBeInTheDocument();
   });
@@ -283,6 +284,37 @@ describe('what the browser keeps', () => {
     await open();
     expect(within(activeRecalls()).getByText('electric toaster')).toBeInTheDocument();
     await waitFor(() => expect(stored().live.map((r: { id: string }) => r.id)).toEqual(['99009']));
+  });
+
+  it('of the same notice, the later text is shown: the copy when it was saved after the lookup, else the live one', async () => {
+    const crib = cpsc.records.find(r => r.severity === 'death' && /\bcrib/i.test(r.title))!;
+    const shown = async (liveAt: string) => {
+      localStorage.setItem('cursed-objects-v1', JSON.stringify({
+        items: [{ id: 'a', name: crib.title, category: 'general' }], rooms: [{ itemId: 'a', room: 'Nursery' }], exorcised: [], tickedSteps: {},
+        live: [{ ...crib, title: `${crib.title} (other text)` }], liveAt, liveStatus: 'ok',
+      }));
+      await open();
+      const seen: string[] = [];
+      for (let n = more(crib.title) + 1; n > 0 && !seen.some(t => t.startsWith(crib.title)); n--) {
+        fireEvent.click(within(activeRecalls()).getByText(crib.title));
+        seen.push(screen.getByRole('dialog').textContent!.includes('(other text)') ? `${crib.title} (other text)` : screen.getByRole('dialog').textContent!.includes(crib.title) ? crib.title : '');
+        screen.getAllByRole('checkbox').forEach(c => { if (!(c as HTMLInputElement).checked) fireEvent.click(c); });
+        press('Exorcise');
+      }
+      cleanup();
+      return seen.at(-1);
+    };
+    expect(await shown('')).toBe(crib.title);
+    expect(await shown('2026-12-20T00:00:00.000Z')).toBe(`${crib.title} (other text)`);
+  });
+
+  it('an item stored twice by an earlier version is counted once', async () => {
+    const twice = { id: 'demo-1', name: 'infant crib', category: 'general' };
+    localStorage.setItem('cursed-objects-v1', JSON.stringify({ items: [twice, twice], rooms: [], exorcised: [], tickedSteps: {}, liveStatus: 'idle' }));
+    await open();
+    const counted = more('infant crib');
+    press('Reset'); addItem('infant crib');
+    expect(counted).toBe(more('infant crib'));
   });
 
   it('says so when the browser cannot keep the live notices, or anything', async () => {
@@ -310,7 +342,7 @@ describe('names typed as a product', () => {
   it('a car: says it was not compared with vehicle recalls, and points to NHTSA', async () => {
     await open(); addItem('2018 Ford F-150');
     expect(row('2018 Ford F-150').getByText('Not checked as a vehicle')).toBeInTheDocument();
-    expect(row('2018 Ford F-150').getByRole('link')).toHaveAttribute('href', 'https://www.nhtsa.gov/recalls');
+    expect(row('2018 Ford F-150').getAllByRole('link').map(l => l.getAttribute('href'))).toEqual(['https://www.nhtsa.gov/recalls', 'https://www.cpsc.gov/Recalls']);
   });
 
   it('a product outside the saved copy keeps its note even when some notice matched', async () => {
@@ -359,6 +391,18 @@ describe('Exorcise handles one notice, not the whole item', () => {
     live = () => ({ status: 200, body: { results: [NEW_NHTSA({ Make: 'ACME', Model: 'ROVER', NHTSACampaignNumber: '99V002000' })] } });
     press('Check live data');
     await waitFor(() => expect(within(activeRecalls()).getByText('2018 Acme Rover')).toBeInTheDocument());
+  });
+
+  it('a handled notice that CPSC extends under the same number is open again', async () => {
+    const notice = { ...NEW_CPSC('Electric Kettles'), Title: 'Acme Recalls Electric Kettles Due to Burn Hazard', Hazards: [{ Name: 'Burn hazard' }] };
+    live = () => ({ status: 200, body: [notice] });
+    await open(); addItem('electric kettle'); press('Check live data');
+    await waitFor(() => expect(within(activeRecalls()).getByText('electric kettle')).toBeInTheDocument());
+    exorciseTop('electric kettle');
+    expect(activeRecalls()).toHaveTextContent(/you marked every one/i);
+    live = () => ({ status: 200, body: [{ ...notice, Title: 'Acme Expands Recall of Electric Kettles After Death' }] });
+    press('Check live data');
+    await waitFor(() => expect(within(activeRecalls()).getByText('electric kettle')).toBeInTheDocument());
   });
 
   it('the car seat note stays', async () => {

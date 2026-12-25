@@ -40,11 +40,12 @@ export function useAppState(): UseAppState {
     loadSnapshot().then(setSaved);
   }, []);
 
-  // Live notices are added to the saved ones, never put in their place.
-  const records = useMemo(
-    () => mergeRecordLists([...(saved?.cpsc ?? []), ...(saved?.nhtsa ?? [])], state.live),
-    [saved, state.live],
-  );
+  // Live notices are added to the saved ones, never put in their place. For the same notice the
+  // later text is shown: a copy saved after the lookup is newer than what the browser kept.
+  const records = useMemo(() => {
+    const copy = [...(saved?.cpsc ?? []), ...(saved?.nhtsa ?? [])];
+    return (saved?.fetchedAt ?? '') > state.liveAt ? mergeRecordLists(state.live, copy) : mergeRecordLists(copy, state.live);
+  }, [saved, state.live, state.liveAt]);
 
   // Of the live notices, store only those an item needs on the next visit: the ones the saved copy
   // lacks, and the ones it holds with other words (CPSC extends a notice under the same number).
@@ -120,7 +121,7 @@ export function useAppState(): UseAppState {
   }, []);
 
   const mergeRecords = useCallback((found: RecallRecord[]) => {
-    setState(prev => ({ ...prev, live: mergeRecordLists(prev.live, found) }));
+    setState(prev => ({ ...prev, live: mergeRecordLists(prev.live, found), liveAt: new Date().toISOString() }));
   }, []);
 
   return { state, saved, records, kept, addItem, addItems, exorcise, tickStep, untickStep, resetState, mergeRecords };

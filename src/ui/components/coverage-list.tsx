@@ -9,9 +9,12 @@ export interface UncoveredItem {
 }
 
 /** Said for every typed name: the page cannot tell which of them are cars, car seats, food or medicine. */
-const NOT_A_PRODUCT_CHECK = 'Food, medicine and cosmetics are not in this data. A car, a car part or a child car seat was not checked:';
+const NOT_A_PRODUCT_CHECK = {
+  text: 'Food, medicine and cosmetics are not in this data. A car, a car part or a child car seat was not checked:',
+  href: NHTSA_RECALLS_URL, link: 'Check at NHTSA',
+};
 
-interface Note { label: string; text: string; href: string; link: string; alsoNhtsa?: string }
+interface Note { label: string; text: string; href: string; link: string; also?: { text: string; href: string; link: string } }
 
 const TEXT: Record<Coverage, Note> = {
   'car-seat': {
@@ -31,33 +34,34 @@ const TEXT: Record<Coverage, Note> = {
   },
   'vehicle-empty-answer': {
     label: 'Not confirmed',
-    text: 'NHTSA returned no recall under exactly this make, model and year. That also happens when the spelling differs (F150 for F-150), so search by VIN on the official page.',
+    text: 'No NHTSA notice came back under exactly this make, model and year. That also happens when NHTSA writes the model another way (F-150 for F150), so search by VIN on the official page.',
     href: NHTSA_RECALLS_URL, link: 'Check at NHTSA',
   },
   'maybe-vehicle': {
     label: 'Not checked as a vehicle',
     text: 'If this is a car or truck, it was not compared with any vehicle recall. Add it with the vehicle form, or search by VIN on the official NHTSA page.',
     href: NHTSA_RECALLS_URL, link: 'Check at NHTSA',
+    also: { text: 'If it is something else, search the official CPSC page.', href: CPSC_RECALLS_URL, link: 'Check at CPSC' },
   },
   'item-partly': {
     label: 'Only partly checked',
     text: 'The saved copy may not cover this kind of product. The notice shown may be about something else, and others may be missing. Press “Check live data”, or search the official CPSC page.',
-    href: CPSC_RECALLS_URL, link: 'Check at CPSC', alsoNhtsa: NOT_A_PRODUCT_CHECK,
+    href: CPSC_RECALLS_URL, link: 'Check at CPSC', also: NOT_A_PRODUCT_CHECK,
   },
   'item-outside': {
     label: 'Not checked',
     text: 'The saved copy does not cover this kind of product. Press “Check live data”, or search the official CPSC page.',
-    href: CPSC_RECALLS_URL, link: 'Check at CPSC', alsoNhtsa: NOT_A_PRODUCT_CHECK,
+    href: CPSC_RECALLS_URL, link: 'Check at CPSC', also: NOT_A_PRODUCT_CHECK,
   },
   'product-only': {
     label: 'Checked as a product only',
     text: 'Compared by name with the CPSC product notices this page holds. The notice shown may be about something else, and others may be missing.',
-    href: CPSC_RECALLS_URL, link: 'Check at CPSC', alsoNhtsa: NOT_A_PRODUCT_CHECK,
+    href: CPSC_RECALLS_URL, link: 'Check at CPSC', also: NOT_A_PRODUCT_CHECK,
   },
   'no-match': {
     label: 'Nothing found',
     text: 'No notice this page holds matched this name. That does not mean the product is safe. Try the plain product name (“crib”), or search the official CPSC page by brand and model.',
-    href: CPSC_RECALLS_URL, link: 'Check at CPSC', alsoNhtsa: NOT_A_PRODUCT_CHECK,
+    href: CPSC_RECALLS_URL, link: 'Check at CPSC', also: NOT_A_PRODUCT_CHECK,
   },
 };
 
@@ -75,7 +79,7 @@ export function CoverageList({ items }: { items: UncoveredItem[] }) {
     <section className="coverage" aria-label="What this page did not check">
       <h2 className="coverage__heading">What this page did not check</h2>
       <ul className="coverage__items">
-        {[...groups].map(([key, { note: { label, text, href, link, alsoNhtsa }, items: named }]) => (
+        {[...groups].map(([key, { note: { label, text, href, link, also }, items: named }]) => (
           <li key={key} className="coverage__item">
             <span className="badge badge--coverage">{label}</span>{' '}
             {named.map((item, i) => (
@@ -87,8 +91,8 @@ export function CoverageList({ items }: { items: UncoveredItem[] }) {
             <p className="coverage__text">
               {text}{' '}
               <a href={href} target="_blank" rel="noopener noreferrer">{link} ↗</a>
-              {alsoNhtsa !== undefined && (
-                <>{' '}{alsoNhtsa}{' '}<a href={NHTSA_RECALLS_URL} target="_blank" rel="noopener noreferrer">Check at NHTSA ↗</a></>
+              {also !== undefined && (
+                <>{' '}{also.text}{' '}<a href={also.href} target="_blank" rel="noopener noreferrer">{also.link} ↗</a></>
               )}
             </p>
           </li>

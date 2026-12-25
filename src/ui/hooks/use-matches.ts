@@ -7,7 +7,12 @@ export function matchAll(items: UserItem[], records: RecallRecord[]): RecallMatc
   return [...matchCpsc(items, records), ...items.flatMap(item => matchNhtsa(item, records))];
 }
 
-export const matchKey = (m: RecallMatch): string => `${m.item.id}:${m.recall.id}`;
+/**
+ * Names the notice as the user saw it: CPSC extends a notice under the same number, and one that
+ * now says something else has not been handled.
+ */
+export const matchKey = (m: RecallMatch): string =>
+  `${m.item.id}:${m.recall.id}:${m.recall.severity}:${m.recall.title}`;
 
 /** All matches, and the ones the user has not handled yet. Handling one notice never hides another. */
 export function useMatches(
