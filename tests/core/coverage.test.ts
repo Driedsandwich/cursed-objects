@@ -17,6 +17,7 @@ describe('assessCoverage', () => {
     for (const item of [
       { ...general('Example car seat'), category: 'car-seat' as const },
       general('rear-facing infant car seat'), general('Carseat'), general('convertible car-seat'),
+      general('booster seat'), general('child safety seat'), general('convertible seat'), general('Graco SnugRide 35 infant seat'),
     ]) {
       expect(assessCoverage(item, base)).toBe('car-seat');
       expect(assessCoverage(item, { ...base, matched: true, answeredLive: true })).toBe('car-seat');
@@ -48,6 +49,18 @@ describe('assessCoverage', () => {
   it('says nothing was checked when the data did not load', () => {
     expect(assessCoverage(general('infant crib'), { ...base, cpscLoaded: false })).toBe('not-loaded');
     expect(assessCoverage(corolla, { ...base, nhtsaLoaded: false })).toBe('not-loaded');
+  });
+
+  it('recognises a car typed as a product, but not everyday words', () => {
+    for (const name of ['2018 Ford F-150', 'Toyota Corolla', '2015 Ram 1500']) {
+      expect(assessCoverage(general(name), { ...base, matched: true, answeredLive: true })).toBe('maybe-vehicle');
+    }
+    for (const name of ['mini crib', 'smart crib', 'affordable crib']) expect(assessCoverage(general(name), base)).toBe('no-match');
+  });
+
+  it('a notice that matched a product outside the saved copy is not a full check', () => {
+    expect(assessCoverage(general('laptop battery'), { ...base, matched: true })).toBe('item-partly');
+    expect(assessCoverage(general('laptop battery'), { ...base, matched: true, answeredLive: true })).toBeNull();
   });
 
   it('returns null for a matched item', () => {

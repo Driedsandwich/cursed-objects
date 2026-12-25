@@ -3,15 +3,19 @@ import type { UserItem, RecallRecord, RecallMatch } from '../../../src/core/type
 import { matchCpsc } from '../../../src/core/match-cpsc';
 import { matchNhtsa } from '../../../src/core/match-nhtsa';
 
+export function matchAll(items: UserItem[], records: RecallRecord[]): RecallMatch[] {
+  return [...matchCpsc(items, records), ...items.flatMap(item => matchNhtsa(item, records))];
+}
+
+export const matchKey = (m: RecallMatch): string => `${m.item.id}:${m.recall.id}`;
+
+/** All matches, and the ones the user has not handled yet. Handling one notice never hides another. */
 export function useMatches(
   items: UserItem[],
   records: RecallRecord[],
   exorcised: string[],
-): RecallMatch[] {
-  return useMemo(() => {
-    const cpscMatches = matchCpsc(items, records);
-    const nhtsaMatches = items.flatMap(item => matchNhtsa(item, records));
-    const all = [...cpscMatches, ...nhtsaMatches];
-    return all.filter(m => !exorcised.includes(m.item.id));
-  }, [items, records, exorcised]);
+): { all: RecallMatch[]; open: RecallMatch[] } {
+  const all = useMemo(() => matchAll(items, records), [items, records]);
+  const open = useMemo(() => all.filter(m => !exorcised.includes(matchKey(m))), [all, exorcised]);
+  return { all, open };
 }

@@ -25,7 +25,7 @@ export function RemedyChecklist({
   const allTicked = steps.every(s => tickedSteps.includes(s.id));
 
   if (exorcised) {
-    return <p className="exorcised-note">✓ This item has been exorcised.</p>;
+    return <p className="exorcised-note">✓ This notice has been exorcised.</p>;
   }
 
   return (

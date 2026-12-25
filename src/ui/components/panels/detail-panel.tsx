@@ -107,7 +107,7 @@ export function DetailPanel({
         {otherNoticeCount > 0 && (
           <p className="detail-panel__more-notices">
             {otherNoticeCount} other recall {otherNoticeCount === 1 ? 'notice also names' : 'notices also name'} this kind
-            of product. Add the brand or model number to narrow them down.
+            of product. Compare the brand and model in each official notice with yours; they stay listed until you handle them one by one.
           </p>
         )}
 

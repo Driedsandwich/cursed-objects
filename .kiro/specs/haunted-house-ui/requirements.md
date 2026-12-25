@@ -151,7 +151,7 @@ AND the button or an adjacent element SHALL display visible text explaining why 
 **THEN** the "Exorcise" button SHALL become enabled.
 
 **WHEN** a user activates the enabled "Exorcise" button
-**THEN** the match SHALL transition to `exorcised` state
+**THEN** the match SHALL transition to `exorcised` state; other matches of the same item SHALL stay active (clarified 2026-12-25)
 AND the ghost SHALL fade out visually (CSS transition or animation).
 
 **WHEN** `prefers-reduced-motion: reduce` is set
@@ -186,7 +186,7 @@ where N is the total unchecked steps across all active matches and M is the coun
 
 **WHEN** a user clicks "Reset"
 **THEN** the system SHALL clear `localStorage` and reset the app to its empty initial state.
-(*Amended 2026-12-25:* the loaded recall data is kept; clearing it left every later item uncompared.)
+(*Amended 2026-12-25:* the committed snapshot stays loaded; clearing it left every later item uncompared.)
 
 ---
 
@@ -197,11 +197,11 @@ where N is the total unchecked steps across all active matches and M is the coun
 
 **WHEN** the live fetch succeeds
 **THEN** the system SHALL merge results with snapshot results and update the displayed matches.
-(*Amended 2026-12-25:* "or replace" is removed. A lookup covers only the current items, so replacing dropped every other notice.)
+(*Amended 2026-12-25:* "or replace" is removed. Replacing dropped every notice the answer did not contain.)
 
 **WHEN** the live fetch fails (network error or non-2xx response) for one or both sources
 **THEN** the system SHALL retain the snapshot-derived results for the failing source
-AND SHALL display a calm, visible message (e.g. "Live update unavailable — showing saved data").
+AND SHALL display a calm, visible message that names the items not looked up (e.g. "Live update failed. Notices already shown are kept."; amended 2026-12-25).
 The message SHALL NOT use alarming language.
 
 ---

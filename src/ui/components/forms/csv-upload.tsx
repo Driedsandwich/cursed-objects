@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import type { UserItem } from '../../../../src/core/types';
 import type { Room } from '../../lib/storage';
-import { parseCsv } from '../../../../src/data/parse-csv';
+import { readCsv } from '../../../../src/data/parse-csv';
 
 interface CsvUploadProps {
   onAdd: (items: UserItem[], room: Room) => void;
@@ -30,7 +30,8 @@ export function CsvUpload({ onAdd }: CsvUploadProps) {
         setError('Could not read file.');
         return;
       }
-      const items = parseCsv(text).map(item => ({
+      const { items: read, skipped } = readCsv(text);
+      const items = read.map(item => ({
         ...item,
         id: `csv-${Date.now()}-${csvCounter++}`,
       }));
@@ -39,7 +40,7 @@ export function CsvUpload({ onAdd }: CsvUploadProps) {
         return;
       }
       onAdd(items, room);
-      setStatus(`Added ${items.length} item(s) from CSV.`);
+      setStatus(`Added ${items.length} item(s) from CSV.${skipped > 0 ? ` ${skipped} row(s) without a name were not added.` : ''}`);
       if (inputRef.current) inputRef.current.value = '';
     };
     reader.readAsText(file);

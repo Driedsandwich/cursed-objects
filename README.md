@@ -4,22 +4,22 @@ A household recall checker for US families. See which of your belongings are "ha
 
 > **Nothing found does not mean safe.** The page compares your items with a copy of the recall data saved on 2026-12-03, not with today's notices. It **cannot check child car seats**, and the saved copy covers only some household products and three vehicles ([what is covered](#what-it-can-and-cannot-check)). Check car seats and vehicles on the [NHTSA recalls page](https://www.nhtsa.gov/recalls) and other products on the [CPSC recalls page](https://www.cpsc.gov/Recalls).
 
-**Live demo:** https://driedsandwich.github.io/cursed-objects/ — press **Load demo home**. No login, no account; your list stays in your browser. **Check live data** sends the first two words of each item name to the CPSC API, and the make, model and year of each vehicle to the NHTSA API.
+**Live demo:** https://driedsandwich.github.io/cursed-objects/ — press **Load demo home**. No login, no account; your list stays in your browser. **Check live data** downloads the full CPSC list (about 6 MB) and compares it on the page, so product names are not sent; for each vehicle it sends the make, model and year to the NHTSA API.
 
 ## What it is
 
-Cursed Objects lets US households compare their belongings with a saved copy of US government recall notices from the CPSC (Consumer Product Safety Commission) and NHTSA (National Highway Traffic Safety Administration). Items with a matching notice appear as ghosts on a haunted house floor plan. The severity of the recall determines the ghost's visual intensity. Completing the official remedy steps exorcises the ghost.
+Cursed Objects lets US households compare their belongings with a saved copy of US government recall notices from the CPSC (Consumer Product Safety Commission) and NHTSA (National Highway Traffic Safety Administration). Items with a matching notice appear as ghosts on a haunted house floor plan. The severity of the recall determines the ghost's visual intensity. Completing the official remedy steps exorcises that notice; the item's other notices stay.
 
 ## What it can and cannot check
 
 | Item | Saved copy (2026-12-03) | "Check live data" |
 |---|---|---|
-| Baby and toddler products, dressers, bunk beds, space heaters, pressure cookers, power banks, hair dryers | 1,534 CPSC notices that mention one of these | CPSC search on the first two words of the name |
-| Any other product | not covered; the page says **Not checked** | same CPSC search |
+| Baby and toddler products, dressers, bunk beds, space heaters, pressure cookers, power banks, hair dryers | 1,534 CPSC notices picked by these words in the title, description or product name (a few unrelated ones came along) | compared with every notice in the CPSC list |
+| Any other product | not covered; the page says **Not checked**, or **Only partly checked** when some notice happens to match | same |
 | Vehicle | 2018 Ford F-150, 2019 Toyota Camry and 2020 Honda Civic only; any other vehicle is **Not checked** | NHTSA lookup by make, model and year. An empty answer is shown as **Not confirmed**, because NHTSA answers the same way when the spelling differs |
-| Child car seat | **cannot be checked** | **cannot be checked** |
+| Child car seat | **cannot be checked**, however it is typed. A CPSC notice can match a name such as "infant car seat", but it is about another product | same |
 
-Every item without a matching notice is listed with one of these labels, the reason, and a link to the official page. If the recall data does not load, or a live lookup fails, the page says so.
+Every item the page did not fully check, or found nothing for, is listed with one of these labels, the reason, and a link to the official page. A car typed as a product ("2018 Ford F-150") is marked **Not checked as a vehicle**. If the recall data does not load, the page says so; if a live lookup fails, it names the items that were not looked up and keeps every notice already shown.
 
 ## Who it's for
 
@@ -51,7 +51,7 @@ npm run deploy     # build and publish dist/ to the gh-pages branch (GitHub Page
 - **CPSC** — Consumer Product Safety Commission via [SaferProducts.gov Recall REST API](https://www.saferproducts.gov/RestWebServices)
 - **NHTSA** — National Highway Traffic Safety Administration via [api.nhtsa.gov/recalls](https://api.nhtsa.gov/recalls/recallsByVehicle)
 
-Both APIs support CORS, so the browser can look up the current items via the "Check live data" button. The answers are added to the saved notices for that visit.
+Both APIs support CORS, so the browser can look up the current items via the "Check live data" button. The answers are added to the saved notices, never put in their place. Those that match your items are kept in your browser until you press **Reset**. The CPSC API ignores its `ProductSearch` parameter and returns its whole list (10,144 notices for every term tried on 2026-12-25), so the page asks for the list once.
 
 ## Disclaimer
 
@@ -59,15 +59,15 @@ Not a substitute for official recall notices. Matches are candidates; confirm on
 
 ## How matching works
 
-A product name is compared with the CPSC notices the page holds, using the table below. A vehicle is compared with the NHTSA notices it holds; make, model and year must all be the same. A child car seat is not compared with anything.
+A product name is compared with the CPSC notices the page holds, using the table below. A vehicle is compared with the NHTSA notices it holds; make, model and year must all be the same. A child car seat added with its form is not compared with anything.
 
 | Confidence | Rule |
 |---|---|
-| confirmed | a model number in the notice appears in your item name |
-| likely | your item name and a product name in the notice overlap by 60% or more |
-| check | the head noun of your item name ("crib" in "infant crib") appears in the notice title or a product name |
+| confirmed | vehicle: the same make, model and year. Product: a model number in the notice appears in your item name; CPSC leaves that field empty, so this does not happen with today's data |
+| likely | your item name and a product name in the notice overlap by 60% or more (singular and plural count as the same word) |
+| check | what the item is ("crib" in "infant crib" and in "infant crib Graco 3250") appears in the notice title or a product name |
 
-The house draws **one ghost per item**: the most severe notice, then the most confident. The other notices that also name that kind of product are counted ("+98 more notices"), because a generic name such as "infant crib" honestly matches many crib recalls. Adding the brand or model number narrows them down.
+The house draws **one ghost per item**: the most severe notice, then the most confident. The other notices that also name that kind of product are counted ("+199 more notices"), because a generic name such as "infant crib" honestly matches many crib recalls. Adding a brand or model number does not hide any of them: compare it with the official notice.
 
 ## How Kiro was used
 
@@ -92,5 +92,6 @@ Stated plainly so the history is accurate:
 - The house now draws one ghost per item instead of one per notice.
 - Added `tests/data/snapshot-integrity.test.ts`, which runs every committed record through the same code paths the UI uses, and Testing Library cleanup between UI tests.
 - Deployment uses the `gh-pages` branch instead of the GitHub Actions workflow planned in the UI spec.
-- The page used to show "No active recall matches" for items it had never compared with anything: child car seats (always), vehicles and products outside the saved copy, every item added after **Reset**, and every item when the data or a live lookup failed. It now says what was not checked and why, states the date and range of the saved copy, keeps the saved notices when a live lookup fails, and shows an NHTSA campaign for each vehicle it covers. The rules are in `src/core/coverage.ts`; the affected requirements in `.kiro/specs/` are amended.
+- The page used to show "No active recall matches" for items it had never compared with anything: child car seats (always), vehicles and products outside the saved copy, every item added after **Reset**, and every item when the data or a live lookup failed. It now says what was not checked and why, states the date and range of the saved copy, and shows an NHTSA campaign for each vehicle it covers. The rules are in `src/core/coverage.ts`; the affected requirements in `.kiro/specs/` are amended.
+- Warnings could also disappear, and no longer do. A failed or empty live lookup replaced the saved notices while the page said it had loaded; it now adds to them and names what failed. Exorcising one notice hid every other notice of the same item. Typing "dresser" missed most notices, which say "Dressers", and adding a brand or model number hid them all. Quoted CSV fields with a comma were cut in half.
 - Bundled the Cinzel font licence (`public/licenses/cinzel-OFL-1.1.txt`) with the site and linked it in the footer.

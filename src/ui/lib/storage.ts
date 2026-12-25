@@ -12,13 +12,11 @@ export type LiveStatus = 'idle' | 'loading' | 'ok' | 'partial' | 'error' | 'none
 export interface AppState {
   items: UserItem[];
   rooms: RoomAssignment[];
+  /** Handled notices, as "<item id>:<recall id>". */
   exorcised: string[];
   tickedSteps: Record<string, string[]>;
-  snapshot: {
-    cpsc: RecallRecord[];
-    nhtsa: RecallRecord[];
-    fetchedAt?: string;
-  };
+  /** Notices found by live lookups. The committed copy is loaded on every visit and never stored here. */
+  live: RecallRecord[];
   liveStatus: LiveStatus;
 }
 
@@ -30,7 +28,7 @@ export function emptyState(): AppState {
     rooms: [],
     exorcised: [],
     tickedSteps: {},
-    snapshot: { cpsc: [], nhtsa: [] },
+    live: [],
     liveStatus: 'idle',
   };
 }
@@ -39,17 +37,22 @@ export function loadState(): AppState | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as AppState;
+    const { items, rooms, exorcised, tickedSteps, live, liveStatus } = { ...emptyState(), ...(JSON.parse(raw) as Partial<AppState>) };
+    return { items, rooms, exorcised, tickedSteps, live, liveStatus };
   } catch {
     return null;
   }
 }
 
 export function saveState(state: AppState): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // quota exceeded or private browsing — silently ignore
+  // If the notices do not fit, keep at least the household.
+  for (const candidate of [state, { ...state, live: [] }]) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(candidate));
+      return;
+    } catch {
+      // quota exceeded or private browsing
+    }
   }
 }
 

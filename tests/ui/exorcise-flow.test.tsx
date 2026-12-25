@@ -32,7 +32,7 @@ function TestWrapper() {
   if (closed) {
     return (
       <ExorcisedList
-        exorcised={exorcised ? [testMatch.item.id] : []}
+        exorcised={exorcised ? [`${testMatch.item.id}:${testMatch.recall.id}`] : []}
         items={[testMatch.item as UserItem]}
       />
     );

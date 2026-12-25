@@ -21,9 +21,9 @@ describe('storage', () => {
     const state: AppState = {
       items: [{ id: '1', name: 'test lamp', category: 'general' }],
       rooms: [{ itemId: '1', room: 'Bedroom' }],
-      exorcised: ['1'],
+      exorcised: ['1:r1'],
       tickedSteps: { '1:r1': ['step-0', 'step-1'] },
-      snapshot: { cpsc: [], nhtsa: [], fetchedAt: '2025-01-01T00:00:00Z' },
+      live: [],
       liveStatus: 'ok',
     };
     saveState(state);

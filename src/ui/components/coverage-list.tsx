@@ -26,8 +26,18 @@ const TEXT: Record<Coverage, { label: string; text: string; href: string; link: 
   },
   'vehicle-empty-answer': {
     label: 'Not confirmed',
-    text: 'NHTSA returned nothing for this make, model and year. It answers the same way when the spelling differs (F150 for F-150), so search by VIN on the official page.',
+    text: 'NHTSA returned no recall under exactly this make, model and year. That also happens when the spelling differs (F150 for F-150), so search by VIN on the official page.',
     href: NHTSA_RECALLS_URL, link: 'Check at NHTSA',
+  },
+  'maybe-vehicle': {
+    label: 'Not checked as a vehicle',
+    text: 'If this is a car or truck, it was not compared with any vehicle recall. Add it with the vehicle form, or search by VIN on the official NHTSA page.',
+    href: NHTSA_RECALLS_URL, link: 'Check at NHTSA',
+  },
+  'item-partly': {
+    label: 'Only partly checked',
+    text: 'The saved copy does not cover this kind of product. The notice shown may be about something else, and others may be missing. Press “Check live data”, or search the official CPSC page.',
+    href: CPSC_RECALLS_URL, link: 'Check at CPSC',
   },
   'item-outside': {
     label: 'Not checked',
@@ -48,7 +58,9 @@ export function CoverageList({ items }: { items: UncoveredItem[] }) {
       <h2 className="coverage__heading">Not checked, or nothing found</h2>
       <ul className="coverage__items">
         {items.map(({ item, coverage }) => {
-          const { label, text, href, link } = TEXT[coverage];
+          const { label, text, href, link } = coverage === 'not-loaded' && item.category === 'vehicle'
+            ? { ...TEXT['not-loaded'], href: NHTSA_RECALLS_URL, link: 'Check at NHTSA' }
+            : TEXT[coverage];
           return (
             <li key={item.id} className="coverage__item">
               <span className="coverage__name">{item.name}</span>

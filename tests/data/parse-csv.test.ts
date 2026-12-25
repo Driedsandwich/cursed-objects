@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseCsv } from '../../src/data/parse-csv.js';
+import { parseCsv, readCsv } from '../../src/data/parse-csv.js';
 
 describe('parseCsv — unit tests', () => {
   it('parses standard CSV correctly', () => {
@@ -48,6 +48,15 @@ describe('parseCsv — unit tests', () => {
     const csv = 'order_date,item_name,quantity\n"2024-01-01","portable space heater","1"';
     const items = parseCsv(csv);
     expect(items[0]!.name).toBe('portable space heater');
+  });
+
+  it('keeps commas, doubled quotes and line breaks inside a quoted field', () => {
+    const csv = 'id,item_name\n"1,2","Crib, white"\n3,"5"" shelf"\n4,"two\nlines"\n5,5" pipe';
+    expect(parseCsv(csv).map(i => i.name)).toEqual(['Crib, white', '5" shelf', 'two\nlines', '5" pipe']);
+  });
+
+  it('counts the rows it leaves out', () => {
+    expect(readCsv('id,item_name\n1,\n2,crib\n\n').skipped).toBe(1);
   });
 
   it('assigns unique generated IDs', () => {

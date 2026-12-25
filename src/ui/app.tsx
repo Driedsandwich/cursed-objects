@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { assessCoverage } from '../../src/core/coverage';
 import { useAppState } from './hooks/use-app-state';
-import { useMatches } from './hooks/use-matches';
+import { useMatches, matchKey } from './hooks/use-matches';
 import { HauntedHouse } from './components/house/haunted-house';
 import { DetailPanel } from './components/panels/detail-panel';
 import { ExorcisedList } from './components/panels/exorcised-list';
@@ -21,26 +21,22 @@ import type { RecallMatch, RecallRecord } from '../../src/core/types';
 import type { Room, RoomAssignment } from './lib/storage';
 
 export default function App() {
-  const { state, saved, addItem, addItems, exorcise, tickStep, untickStep, resetState, mergeRecords } = useAppState();
+  const { state, saved, records, addItem, addItems, exorcise, tickStep, untickStep, resetState, mergeRecords } = useAppState();
   const [selectedMatch, setSelectedMatch] = useState<RecallMatch | null>(null);
   const [answeredLive, setAnsweredLive] = useState<ReadonlySet<string>>(new Set());
   const [resetCount, setResetCount] = useState(0);
 
-  const allRecords: RecallRecord[] = [
-    ...(state.snapshot.cpsc ?? []),
-    ...(state.snapshot.nhtsa ?? []),
-  ];
-
-  const allMatches = useMatches(state.items, allRecords, state.exorcised);
+  const { all: allMatches, open: openMatches } = useMatches(state.items, records, state.exorcised);
+  const matchedItemIds = new Set(allMatches.map(m => m.item.id));
   // One ghost per item: the most severe notice. The rest are counted, not drawn.
-  const { top: matches, counts: noticeCounts } = topMatchPerItem(allMatches);
+  const { top: matches, counts: noticeCounts } = topMatchPerItem(openMatches);
 
-  // Every active item without a notice is listed with the reason, so silence is never read as "no recall".
+  // Every item the page did not really check is listed with the reason, so silence is never read as
+  // "no recall". Handling a notice does not remove the item from this list.
   const uncovered: UncoveredItem[] = saved === null ? [] : state.items
-    .filter(item => !state.exorcised.includes(item.id))
     .flatMap(item => {
       const coverage = assessCoverage(item, {
-        matched: noticeCounts[item.id] !== undefined,
+        matched: matchedItemIds.has(item.id),
         cpscLoaded: saved.cpsc.length > 0,
         nhtsaLoaded: saved.nhtsa.length > 0,
         answeredLive: answeredLive.has(item.id),
@@ -52,8 +48,8 @@ export default function App() {
   // Listen for live records merged from LiveRefreshButton
   useEffect(() => {
     function handleLiveMerge(e: Event) {
-      const { source, records, answeredItemIds } = (e as CustomEvent<{ source: 'cpsc' | 'nhtsa'; records: RecallRecord[]; answeredItemIds: string[] }>).detail;
-      mergeRecords(source, records);
+      const { records: found, answeredItemIds } = (e as CustomEvent<{ records: RecallRecord[]; answeredItemIds: string[] }>).detail;
+      mergeRecords(found);
       setAnsweredLive(prev => new Set([...prev, ...answeredItemIds]));
     }
     window.addEventListener('live-records-merged', handleLiveMerge);
@@ -101,7 +97,6 @@ export default function App() {
           key={resetCount}
           items={state.items}
           liveStatus={state.liveStatus}
-          onMerge={handleAddItems}
         />
       </div>
 
@@ -127,10 +122,12 @@ export default function App() {
         matches={matches}
         counts={noticeCounts}
         itemCount={state.items.length}
+        handledCount={allMatches.length - openMatches.length}
+        loading={saved === null}
         onSelectMatch={setSelectedMatch}
       />
 
-      <ExorcisedList exorcised={state.exorcised} items={state.items} />
+      <ExorcisedList exorcised={state.exorcised} items={state.items} openCounts={noticeCounts} />
 
       </main>
 
@@ -148,12 +145,12 @@ export default function App() {
         <DetailPanel
           match={selectedMatch}
           tickedSteps={state.tickedSteps[`${selectedMatch.item.id}:${selectedMatch.recall.id}`] ?? []}
-          exorcised={state.exorcised.includes(selectedMatch.item.id)}
+          exorcised={state.exorcised.includes(matchKey(selectedMatch))}
           otherNoticeCount={Math.max(0, (noticeCounts[selectedMatch.item.id] ?? 1) - 1)}
           onTickStep={(stepId) => tickStep(`${selectedMatch.item.id}:${selectedMatch.recall.id}`, stepId)}
           onUntickStep={(stepId) => untickStep(`${selectedMatch.item.id}:${selectedMatch.recall.id}`, stepId)}
           onExorcise={() => {
-            exorcise(selectedMatch.item.id);
+            exorcise(matchKey(selectedMatch));
             setSelectedMatch(null);
           }}
           onClose={() => setSelectedMatch(null)}

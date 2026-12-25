@@ -1,5 +1,6 @@
 import type { UserItem, RecallRecord, RecallMatch, Confidence } from './types.js';
 import { normalise, STOP_WORDS } from './normalise.js';
+import { SNAPSHOT_TERMS } from './coverage.js';
 
 function iou(a: Set<string>, b: Set<string>): number {
   if (a.size === 0 && b.size === 0) return 0;
@@ -15,18 +16,56 @@ function isSignificant(token: string): boolean {
   return token.length >= 3 && !STOP_WORDS.has(token);
 }
 
+/** Notices say "Dressers" where people type "dresser", so both sides are compared in the singular. */
+function singular(token: string): string {
+  if (token.length <= 3 || /(ss|us|is)$/.test(token)) return token;
+  if (token.endsWith('ies')) return `${token.slice(0, -3)}y`;
+  if (/(x|ch|sh|ss)es$/.test(token)) return token.slice(0, -2);
+  return token.endsWith('s') ? token.slice(0, -1) : token;
+}
+
+const tokenSet = (text: string): Set<string> => new Set(normalise(text).map(singular));
+
+/** Words that describe who a product is for, not what it is. */
+const AUDIENCE_TERMS = new Set(['baby', 'infant', 'toddler']);
+const PRODUCT_PHRASES = SNAPSHOT_TERMS
+  .filter(term => !AUDIENCE_TERMS.has(term))
+  .map(term => [...tokenSet(term)]);
+
 /**
- * The item's head noun: its last significant token in the order the user typed it
- * ("infant crib" -> "crib", "portable space heater" -> "heater").
+ * What the item is, as sets of words that must all appear in a notice:
+ * - its last significant word ("infant crib" -> crib), and the last one without digits;
+ * - any product this page knows by name, wherever it stands ("infant crib Graco 3250" -> crib),
+ *   so adding a brand or model number never hides a notice.
  * normalise() sorts tokens, so the order is taken from the raw name.
  */
-function headNoun(name: string): string | undefined {
+function headPhrases(name: string): string[][] {
   const tokens = name
     .toLowerCase()
     .replace(/[^a-z0-9 ]/g, ' ')
     .split(/\s+/)
-    .filter(isSignificant);
-  return tokens[tokens.length - 1];
+    .filter(isSignificant)
+    .map(singular);
+  const words = new Set(tokens);
+  const last = [tokens.at(-1), tokens.filter(t => !/\d/.test(t)).at(-1)].filter((t): t is string => t !== undefined);
+  return [...last.map(t => [t]), ...PRODUCT_PHRASES.filter(phrase => phrase.every(t => words.has(t)))];
+}
+
+interface RecallTokens {
+  title: Set<string>;
+  products: Set<string>[];
+}
+
+// A live check holds about 10,000 notices; each is split into words once.
+const tokenCache = new WeakMap<RecallRecord, RecallTokens>();
+
+function tokensOf(recall: RecallRecord): RecallTokens {
+  let tokens = tokenCache.get(recall);
+  if (tokens === undefined) {
+    tokens = { title: tokenSet(recall.title), products: (recall.productNames ?? []).map(tokenSet) };
+    tokenCache.set(recall, tokens);
+  }
+  return tokens;
 }
 
 export function matchCpsc(items: UserItem[], recalls: RecallRecord[]): RecallMatch[] {
@@ -38,7 +77,8 @@ export function matchCpsc(items: UserItem[], recalls: RecallRecord[]): RecallMat
 
     const itemTokens = normalise(item.name);
     const itemSet = new Set(itemTokens);
-    const head = headNoun(item.name);
+    const itemSingular = tokenSet(item.name);
+    const heads = headPhrases(item.name);
 
     for (const recall of cpscRecalls) {
       let confidence: Confidence | null = null;
@@ -55,27 +95,16 @@ export function matchCpsc(items: UserItem[], recalls: RecallRecord[]): RecallMat
       }
 
       // 2. IoU ≥ 0.6 with any productName → likely
-      if (confidence === null && recall.productNames && recall.productNames.length > 0) {
-        for (const name of recall.productNames) {
-          const nameSet = new Set(normalise(name));
-          if (iou(itemSet, nameSet) >= 0.6) {
-            confidence = 'likely';
-            break;
-          }
-        }
+      if (confidence === null && tokensOf(recall).products.some(name => iou(itemSingular, name) >= 0.6)) {
+        confidence = 'likely';
       }
 
       // 3. The item's head noun appears in the title or a productName → check.
       //    (Any shared token was too loose on real data: "infant" alone matched
       //    hundreds of unrelated infant products. Changed 2026-12-04.)
-      if (confidence === null && head !== undefined) {
-        const titleTokens = new Set(normalise(recall.title));
-        const productTokenSets = (recall.productNames ?? []).map(n => new Set(normalise(n)));
-
-        const sharesHeadNoun =
-          titleTokens.has(head) || productTokenSets.some(ps => ps.has(head));
-
-        if (sharesHeadNoun) {
+      if (confidence === null) {
+        const { title, products } = tokensOf(recall);
+        if (heads.some(head => [title, ...products].some(words => head.every(t => words.has(t))))) {
           confidence = 'check';
         }
       }
