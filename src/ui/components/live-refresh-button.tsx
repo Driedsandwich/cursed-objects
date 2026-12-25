@@ -1,38 +1,36 @@
 import React, { useState } from 'react';
-import type { UserItem, RecallRecord } from '../../../src/core/types';
-import type { LiveStatus, RoomAssignment } from '../lib/storage';
-import { useLiveRefresh } from '../hooks/use-live-refresh';
+import type { UserItem } from '../../../src/core/types';
+import type { LiveStatus } from '../lib/storage';
+import { useLiveRefresh, type LiveResult } from '../hooks/use-live-refresh';
 
 interface LiveRefreshButtonProps {
   items: UserItem[];
-  onMerge: (items: UserItem[], rooms: RoomAssignment[]) => void;
   liveStatus: LiveStatus;
 }
 
 const STATUS_MESSAGE: Partial<Record<LiveStatus, { text: string; cls: string }>> = {
   ok:      { text: 'Live data loaded.', cls: '' },
-  partial: { text: 'Live update unavailable for one source — showing saved data.', cls: 'live-refresh__status--partial' },
-  error:   { text: 'Live update unavailable — showing saved data.', cls: 'live-refresh__status--error' },
+  partial: { text: 'Some live lookups failed. Notices already shown are kept.', cls: 'live-refresh__status--partial' },
+  none:    { text: 'Nothing here can be looked up live.', cls: '' },
+  error:   { text: 'Live update failed. Notices already shown are kept.', cls: 'live-refresh__status--error' },
 };
 
 export function LiveRefreshButton({ items, liveStatus }: LiveRefreshButtonProps) {
   const { checkLive } = useLiveRefresh();
-  const [internalStatus, setInternalStatus] = useState<LiveStatus>(liveStatus);
-  const [mergedRecords, setMergedRecords] = useState<{ source: 'cpsc' | 'nhtsa'; records: RecallRecord[] }[]>([]);
+  const [status, setStatus] = useState<{ value: LiveStatus; notLookedUp: string[] }>({ value: liveStatus, notLookedUp: [] });
 
-  const isLoading = internalStatus === 'loading';
+  const isLoading = status.value === 'loading';
 
-  function handleMerge(source: 'cpsc' | 'nhtsa', records: RecallRecord[]) {
-    setMergedRecords(prev => [...prev.filter(r => r.source !== source), { source, records }]);
+  function handleMerge(result: LiveResult) {
     // We dispatch a custom event so the app can pick up the merged records
-    window.dispatchEvent(new CustomEvent('live-records-merged', { detail: { source, records } }));
+    window.dispatchEvent(new CustomEvent('live-records-merged', { detail: result }));
   }
 
   async function handleClick() {
-    await checkLive(items, handleMerge, setInternalStatus);
+    await checkLive(items, handleMerge, (value, notLookedUp) => setStatus({ value, notLookedUp }));
   }
 
-  const statusInfo = STATUS_MESSAGE[internalStatus];
+  const statusInfo = STATUS_MESSAGE[status.value];
 
   return (
     <div className="live-refresh">
@@ -47,6 +45,7 @@ export function LiveRefreshButton({ items, liveStatus }: LiveRefreshButtonProps)
       {statusInfo && (
         <p className={`live-refresh__status ${statusInfo.cls}`} role="status">
           {statusInfo.text}
+          {status.notLookedUp.length > 0 && ` Not looked up: ${status.notLookedUp.join(', ')}.`}
         </p>
       )}
     </div>

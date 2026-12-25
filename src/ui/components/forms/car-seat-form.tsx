@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import type { UserItem } from '../../../../src/core/types';
 import type { Room } from '../../lib/storage';
+import { NHTSA_RECALLS_URL } from '../../lib/official-pages';
 
 interface CarSeatFormProps {
   onAdd: (item: UserItem, room: Room) => void;
@@ -45,11 +46,16 @@ export function CarSeatForm({ onAdd }: CarSeatFormProps) {
   return (
     <form className="form car-seat-form" onSubmit={handleSubmit} aria-label="Add child car seat">
       <h2 className="form__heading">Add child car seat</h2>
+      <p className="form__note" id="seat-note">
+        This page <strong>cannot check car seats</strong>. Adding one only keeps a reminder.{' '}
+        <a href={NHTSA_RECALLS_URL} target="_blank" rel="noopener noreferrer">Check car seats at NHTSA ↗</a>
+      </p>
       <div className="form__field">
         <label htmlFor="seat-model" className="form__label">Seat model</label>
         <input
           ref={modelRef}
           id="seat-model"
+          aria-describedby="seat-note"
           type="text"
           className="form__input"
           value={model}

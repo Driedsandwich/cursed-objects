@@ -71,7 +71,7 @@ Query params: `make`, `model`, `modelYear`
 - Convert `ReportReceivedDate` from `DD/MM/YYYY` to `YYYY-MM-DD`; throw a `NormalisationError` if the format is unrecognised.
 - `NHTSAActionNumber` is optional; its absence is not an error and it is not mapped to `RecallRecord`.
 - `parkIt`, `parkOutSide`, `overTheAirUpdate`, `Notes`, and `Manufacturer` are present in real API responses but are **not** mapped to `RecallRecord`.
-- For child car seat lookups use the same endpoint; treat the seat as a vehicle component and set `category: 'car-seat'` on the `UserItem`.
+- Child car seats: this endpoint looks up vehicles only and cannot answer for a seat. Report every seat as not checked and link to https://www.nhtsa.gov/recalls (corrected 2026-12-25).
 
 ---
 

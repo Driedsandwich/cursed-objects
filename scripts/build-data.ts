@@ -14,20 +14,13 @@ import { join } from 'path';
 import { normaliseCpsc } from '../src/data/normalise-cpsc.js';
 import { normaliseNhtsaEnvelope } from '../src/data/normalise-nhtsa.js';
 import type { RecallRecord } from '../src/core/types.js';
+import { SNAPSHOT_TERMS, mergeRecordLists } from '../src/core/coverage.js';
 
 const PUBLIC_DATA_DIR = join(process.cwd(), 'public', 'data');
 
 if (!existsSync(PUBLIC_DATA_DIR)) {
   mkdirSync(PUBLIC_DATA_DIR, { recursive: true });
 }
-
-/** Terms to match against CPSC product names and titles (case-insensitive) */
-const FILTER_TERMS = [
-  'sleeper', 'crib', 'bassinet', 'dresser', 'high chair',
-  'stroller', 'baby walker', 'space heater', 'pressure cooker',
-  'power bank', 'hair dryer', 'bunk bed', 'car seat', 'baby',
-  'infant', 'toddler', 'carseat', 'portable heater',
-];
 
 const NHTSA_VEHICLES = [
   { make: 'FORD',   model: 'F-150',  year: 2018 },
@@ -59,7 +52,7 @@ function matchesTerm(record: { title: string; description: string; productNames?
     ...(record.productNames ?? []),
   ].join(' ').toLowerCase();
 
-  return FILTER_TERMS.some(term => haystack.includes(term));
+  return SNAPSHOT_TERMS.some(term => haystack.includes(term));
 }
 
 async function buildCpsc(): Promise<RecallRecord[]> {
@@ -124,13 +117,8 @@ async function buildNhtsa(): Promise<RecallRecord[]> {
     }
   }
 
-  // Deduplicate by id
-  const seen = new Set<string>();
-  return records.filter(r => {
-    if (seen.has(r.id)) return false;
-    seen.add(r.id);
-    return true;
-  });
+  // One campaign can cover several of the vehicles, so its number alone is not unique.
+  return mergeRecordLists([], records);
 }
 
 function byteSize(str: string): number {

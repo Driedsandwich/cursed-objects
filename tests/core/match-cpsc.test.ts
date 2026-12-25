@@ -72,6 +72,21 @@ describe('matchCpsc — unit tests', () => {
     expect(matches[0]!.confidence).toBe('check');
   });
 
+  it('singular and plural are the same product', () => {
+    for (const [typed, notice] of [['dresser', 'Dressers'], ['Batteries', 'battery'], ['bunk bed', 'Metal Bunk Beds'], ['toy box', 'Toy Boxes']]) {
+      expect(matchCpsc([makeItem({ name: typed! })], [makeRecall({ title: `Acme Recalls ${notice}` })])).toHaveLength(1);
+    }
+    expect(matchCpsc([makeItem({ name: 'glass' })], [makeRecall({ title: 'Gla' })])).toHaveLength(0);
+  });
+
+  it('adding a brand or model number never hides a notice', () => {
+    const notices = [makeRecall({ title: 'Acme Recalls Cribs' }), makeRecall({ id: 'r2', title: 'Beta Recalls High Chairs' })];
+    for (const name of ['infant crib', 'infant crib Graco 3250', 'Graco crib model 3250']) {
+      expect(matchCpsc([makeItem({ name })], notices).map(m => m.recall.id)).toEqual(['r1']);
+    }
+    expect(matchCpsc([makeItem({ name: 'high chair Graco 12' })], notices).map(m => m.recall.id)).toEqual(['r2']);
+  });
+
   it('no overlap → no match', () => {
     const item = makeItem({ name: 'electric kettle' });
     const recall = makeRecall({

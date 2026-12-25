@@ -282,6 +282,16 @@
   margin-bottom: var(--space-4);
 }
 
+.detail-panel__more-notices summary {
+  cursor: pointer;
+  color: var(--accent-moon);
+}
+
+.detail-panel__more-notices li {
+  margin: var(--space-2) 0;
+  overflow-wrap: anywhere;
+}
+
 .detail-panel__hazard {
   font-size: var(--text-body);
   color: var(--text-primary);
@@ -398,6 +408,7 @@
 }
 
 .match-list__row {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -547,4 +558,74 @@
 .live-refresh__status--error,
 .live-refresh__status--partial {
   color: var(--accent-ember);
+}
+
+/* =====================
+   What was not checked
+   ===================== */
+
+.scope-note {
+  border: 1px solid var(--severity-injury);
+  border-radius: 4px;
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-disclaimer);
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.scope-note strong {
+  color: var(--severity-injury);
+}
+
+.coverage {
+  margin-top: var(--space-6);
+}
+
+.coverage__heading {
+  font-size: var(--text-heading);
+  margin-bottom: var(--space-3);
+  color: var(--severity-injury);
+}
+
+.coverage__items {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.coverage__item {
+  background-color: var(--bg-room);
+  border: 1px dashed var(--severity-injury);
+  border-radius: 4px;
+  padding: var(--space-3) var(--space-4);
+}
+
+.coverage__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.coverage__text,
+.form__note {
+  margin-top: var(--space-2);
+  font-size: var(--text-disclaimer);
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.form__note {
+  margin: 0 0 var(--space-3);
+}
+
+.badge--coverage {
+  background-color: var(--severity-injury);
+  color: var(--bg-deep);
+}
+
+.room-unchecked {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--severity-injury);
 }

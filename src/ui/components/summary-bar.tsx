@@ -5,10 +5,14 @@ import { deriveRemedySteps } from '../lib/remedy-steps';
 interface SummaryBarProps {
   matches: RecallMatch[];
   tickedSteps: Record<string, string[]>;
+  /** Open notices beyond the one shown per item. */
+  moreCount?: number;
+  /** Items the page could not compare with any notice. */
+  uncheckedCount?: number;
 }
 
-export function SummaryBar({ matches, tickedSteps }: SummaryBarProps) {
-  if (matches.length === 0) return null;
+export function SummaryBar({ matches, tickedSteps, moreCount = 0, uncheckedCount = 0 }: SummaryBarProps) {
+  if (matches.length === 0 && uncheckedCount === 0) return null;
 
   let totalUnchecked = 0;
   for (const match of matches) {
@@ -18,14 +22,22 @@ export function SummaryBar({ matches, tickedSteps }: SummaryBarProps) {
     totalUnchecked += steps.filter(s => !ticked.includes(s.id)).length;
   }
 
-  const distinctRecallIds = new Set(matches.map(m => m.recall.id));
-  const recallCount = distinctRecallIds.size;
+  const shown = matches.length;
 
   return (
     <div className="summary-bar" role="status" aria-live="polite">
-      <strong>{totalUnchecked}</strong> remedy {totalUnchecked === 1 ? 'step' : 'steps'} left
-      {' '}across{' '}
-      <strong>{recallCount}</strong> active {recallCount === 1 ? 'recall' : 'recalls'}
+      {matches.length > 0 && (
+        <>
+          <strong>{totalUnchecked}</strong> remedy {totalUnchecked === 1 ? 'step' : 'steps'} left
+          {' '}across{' '}
+          the <strong>{shown}</strong> {shown === 1 ? 'notice' : 'notices'} shown
+          {moreCount > 0 && <>, and <strong>{moreCount}</strong> more open</>}
+        </>
+      )}
+      {matches.length > 0 && uncheckedCount > 0 && ' · '}
+      {uncheckedCount > 0 && (
+        <><strong>{uncheckedCount}</strong> {uncheckedCount === 1 ? 'item' : 'items'} not checked</>
+      )}
     </div>
   );
 }

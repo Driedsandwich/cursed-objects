@@ -118,6 +118,7 @@ Not in scope: React UI, MCP server, snapshot build scripts.
 - **WHEN** a `UserItem.name` token set has at least two tokens in common with any `productNames` entry of the recall AND the token overlap ratio is ≥ 0.6 (intersection over union of token sets), **THEN** the match is `'likely'` (unless already `'confirmed'`).
 - **WHEN** the head noun of `UserItem.name` (its last significant token as typed, e.g. `crib` in "infant crib") appears in a recall's `title` or any `productNames` entry AND overlap ratio is < 0.6, **THEN** the match is `'check'` (unless already `'confirmed'` or `'likely'`).
   - *Amended 2026-12-04:* the original rule (any shared significant token) matched 811 notices for the 8-item demo home on the real 1,534-record CPSC snapshot, because adjectives such as "infant" or "baby" alone qualified. The head-noun rule keeps the original single-token example (`crib` vs. "crib bumpers recalled") and drops the adjective-only matches.
+  - *Amended 2026-12-25:* tokens are compared in the singular, because notices say "Dressers" where people type "dresser" (75 of 78 dresser notices were missed). A product the page knows by name counts wherever it stands in the item name, so a brand or model number at the end does not hide its notices.
 - **WHEN** no token overlap exists between the item and a recall, **THEN** no match is emitted for that pair.
 - **WHEN** `UserItem.category` is `'vehicle'` or `'car-seat'`, **THEN** `matchCpsc` skips that item (vehicle matching is handled by NHTSA).
 
@@ -143,6 +144,7 @@ Not in scope: React UI, MCP server, snapshot build scripts.
 - **WHEN** all three of make, model, and year match exactly, **THEN** the match confidence is `'confirmed'`.
 - **WHEN** make and model match but `modelYear` is absent from the recall (edge case), **THEN** the match confidence is `'likely'`.
 - **WHEN** `item.category` is `'car-seat'`, **THEN** `matchNhtsa` applies the same exact-match logic and returns matches with `confidence: 'confirmed'` for a full make/model/year match.
+  - *Amended 2026-12-25:* the car seat form collects no make, and the NHTSA endpoint covers vehicles only, so this never happens in the app. `assessCoverage` reports every car seat as not checked.
 - **WHEN** `UserItem.category` is `'general'`, **THEN** `matchNhtsa` returns `[]`.
 
 ---

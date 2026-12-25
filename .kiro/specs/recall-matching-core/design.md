@@ -204,6 +204,8 @@ Parses a plain-text CSV with the mandatory header `order_date,item_name,quantity
 
 Extra columns are ignored. The parser is forgiving of quoted fields (strip surrounding double quotes if present).
 
+> **Amended 2026-12-25 (outside Kiro):** a quoted field may hold commas, doubled quotes and line breaks. A file with a stray quote is read line by line, as above, so that no row is swallowed.
+
 ---
 
 ## 8. CPSC Matcher (`src/core/match-cpsc.ts`)

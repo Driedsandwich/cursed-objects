@@ -8,12 +8,14 @@ import { Ghost } from './ghost';
 interface HauntedHouseProps {
   matches: RecallMatch[];
   rooms: RoomAssignment[];
+  /** Items the page could not check; counted in their room so an empty room does not look clear. */
+  uncheckedItemIds?: string[];
   onSelectMatch: (match: RecallMatch) => void;
 }
 
 const ROOMS: Room[] = ['Nursery', 'Bedroom', 'Living Room', 'Kitchen', 'Garage'];
 
-export function HauntedHouse({ matches, rooms, onSelectMatch }: HauntedHouseProps) {
+export function HauntedHouse({ matches, rooms, uncheckedItemIds = [], onSelectMatch }: HauntedHouseProps) {
   // Build a map from itemId → room
   const itemRoomMap = new Map<string, Room>();
   for (const ra of rooms) {
@@ -50,6 +52,7 @@ export function HauntedHouse({ matches, rooms, onSelectMatch }: HauntedHouseProp
         {ROOMS.map(roomName => {
           const pos = ROOM_POSITIONS[roomName];
           const roomMatches = matchesByRoom.get(roomName) ?? [];
+          const unchecked = uncheckedItemIds.filter(id => (itemRoomMap.get(id) ?? 'Living Room') === roomName).length;
 
           return (
             <RoomComponent key={roomName} name={roomName} position={pos}>
@@ -66,6 +69,11 @@ export function HauntedHouse({ matches, rooms, onSelectMatch }: HauntedHouseProp
                   />
                 );
               })}
+              {unchecked > 0 && (
+                <text x={pos.x + pos.width / 2} y={pos.y + pos.height - 16} textAnchor="middle" className="room-unchecked">
+                  ? {unchecked} not checked
+                </text>
+              )}
             </RoomComponent>
           );
         })}
