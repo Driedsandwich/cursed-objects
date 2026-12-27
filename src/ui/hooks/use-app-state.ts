@@ -53,8 +53,17 @@ export function useAppState(): UseAppState {
     if (saved === null) return state.live;
     const inSaved = new Map([...saved.cpsc, ...saved.nhtsa].map(r => [recordKey(r), JSON.stringify(r)]));
     const extra = state.live.filter(r => inSaved.get(recordKey(r)) !== JSON.stringify(r));
-    return [...new Set(matchAll(state.items, extra).map(m => m.recall))];
-  }, [saved, state.live, state.items]);
+    const extraKeys = new Set(extra.map(recordKey));
+    const candidates = records.filter(r => extraKeys.has(recordKey(r)));
+    const matches = new Map(matchAll(state.items, candidates).map(m => [recordKey(m.recall), m.recall]));
+    return extra.flatMap(r => {
+      const match = matches.get(recordKey(r));
+      if (match === undefined) return [];
+      // Keep the names that matched even when the saved copy is unavailable next time.
+      // The live text must keep its own date and content.
+      return r.source === 'cpsc' && match !== r ? mergeRecordLists([match], [r]) : [r];
+    });
+  }, [saved, state.live, state.items, records]);
 
   // Persist on every state change
   useEffect(() => {

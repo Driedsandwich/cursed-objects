@@ -30,8 +30,7 @@ interface Lookup {
   url: string;
   items: UserItem[];
   /** The notices in the response. Throws when the response is not a usable answer. */
-  entries: (status: number, body: unknown) => unknown[];
-  minimumEntries?: number;
+  entries: (status: number, body: unknown) => { list: unknown[]; complete: boolean };
   normalise: (entry: unknown) => RecallRecord;
 }
 
@@ -40,10 +39,9 @@ function cpscLookup(items: UserItem[]): Lookup[] {
   return products.length === 0 ? [] : [{
     url: CPSC_ALL_URL,
     items: products,
-    minimumEntries: MIN_CPSC_RECORDS,
     entries: (status, body) => {
       if (status !== 200 || !Array.isArray(body) || body.length === 0) throw new Error(`CPSC: HTTP ${status}`);
-      return body;
+      return { list: body, complete: body.length >= MIN_CPSC_RECORDS };
     },
     normalise: normaliseCpsc,
   }];
@@ -59,26 +57,27 @@ function nhtsaLookups(items: UserItem[]): Lookup[] {
     url,
     items: vehicles,
     entries: (status, body) => {
-      const results = (body as { results?: unknown } | null)?.results;
+      const envelope = body as { results?: unknown; Count?: unknown } | null;
+      const results = envelope?.results;
       // NHTSA answers "no results" with HTTP 400 and an empty results list.
       if (!Array.isArray(results) || (status !== 200 && !(status === 400 && results.length === 0))) throw new Error(`NHTSA: HTTP ${status}`);
-      return results;
+      const count = envelope?.Count;
+      return { list: results, complete: count === undefined || count === results.length };
     },
     normalise: normaliseNhtsa,
   }));
 }
 
-async function run({ url, items, entries, minimumEntries = 0, normalise }: Lookup): Promise<LiveResult> {
+async function run({ url, items, entries, normalise }: Lookup): Promise<LiveResult> {
   const res = await fetch(url, { signal: AbortSignal.timeout(90_000) });
-  const list = entries(res.status, await res.json());
+  const { list, complete } = entries(res.status, await res.json());
   const records: RecallRecord[] = [];
   let unreadable = 0;
   for (const entry of list) {
     try { records.push(normalise(entry)); } catch { unreadable++; }
   }
   // Keep what could be read, but do not call the lookup answered.
-  const complete = unreadable === 0 && list.length >= minimumEntries;
-  return { records, answeredItemIds: complete ? items.map(i => i.id) : [] };
+  return { records, answeredItemIds: complete && unreadable === 0 ? items.map(i => i.id) : [] };
 }
 
 export function useLiveRefresh(): UseLiveRefreshResult {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
 import App from '../../src/ui/app';
 import cpsc from '../../public/data/cpsc.json';
 import nhtsa from '../../public/data/nhtsa.json';
@@ -248,6 +248,22 @@ describe('Check live data: what it says about each item', () => {
     expect(row('2018 Ford F150').getByText('Not confirmed')).toBeInTheDocument();
   });
 
+  it('does not report an empty NHTSA reply as finished when Count says notices are missing', async () => {
+    live = () => ({ status: 400, body: { Count: 2, results: [] } });
+    await open(); addVehicle('2018', 'Acme', 'Rover'); press('Check live data');
+    await waitFor(() => expect(liveStatus()).not.toBeNull());
+    expect(liveStatus()).toHaveTextContent('Not looked up: 2018 Acme Rover.');
+    expect(row('2018 Acme Rover').getByText('Not checked')).toBeInTheDocument();
+  });
+
+  it('keeps the readable NHTSA notices when Count says the reply is incomplete', async () => {
+    live = () => ({ status: 200, body: { Count: 2, results: [NEW_NHTSA({ Make: 'ACME', Model: 'ROVER' })] } });
+    await open(); addVehicle('2018', 'Acme', 'Rover'); press('Check live data');
+    await waitFor(() => expect(liveStatus()).not.toBeNull());
+    expect(within(activeRecalls()).getByText('2018 Acme Rover')).toBeInTheDocument();
+    expect(liveStatus()).toHaveTextContent('Not looked up: 2018 Acme Rover.');
+  });
+
   it('one campaign that covers two of the vehicles is shown for both', async () => {
     live = url => ({ status: 200, body: { results: [NEW_NHTSA({ Make: 'ACME', Model: 'ROVER', ModelYear: /modelYear=(\d+)/.exec(url)![1] })] } });
     await open(); addVehicle('2019', 'Acme', 'Rover'); addVehicle('2020', 'Acme', 'Rover'); press('Check live data');
@@ -285,6 +301,37 @@ describe('what the browser keeps', () => {
     expect(stored().liveAt > cpsc.fetchedAt).toBe(true);
     cleanup(); await open();
     expect(within(activeRecalls()).getByText('electric toaster')).toBeInTheDocument();
+  });
+
+  it('keeps updated CPSC text after a reload when the item matches only the saved name', async () => {
+    const saved = cpsc.records[0]!;
+    const mockFetch = vi.mocked(fetch);
+    const originalFetch = mockFetch.getMockImplementation()!;
+    let savedAvailable = true;
+    mockFetch.mockImplementation(input => input === './data/cpsc.json'
+      ? Promise.resolve(savedAvailable
+        ? Response.json({ fetchedAt: '2020-01-01T00:00:00Z', records: [saved] })
+        : new Response('', { status: 503 }))
+      : originalFetch(input));
+    const updated = {
+      ...NEW_CPSC('Infant Rockers', Number(saved.id)),
+      Description: 'The recall now covers additional production dates.',
+    };
+    live = () => ({ status: 200, body: fullCpscList(updated) });
+    const itemName = saved.productNames[0]!;
+    const expectUpdatedNotice = () => {
+      fireEvent.click(within(activeRecalls()).getByText(itemName));
+      expect(screen.getByRole('dialog')).toHaveTextContent(updated.Description);
+    };
+
+    await open(); addItem(itemName); press('Check live data');
+    await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
+    expectUpdatedNotice();
+    cleanup(); await open();
+    expectUpdatedNotice();
+    savedAvailable = false;
+    cleanup(); await open();
+    expectUpdatedNotice();
   });
 
   it('live notices kept by an earlier version still warn', async () => {
@@ -519,6 +566,26 @@ describe('wording and links that carry the warning', () => {
     await waitFor(() => expect(unchecked()).not.toBe(before));
     press('Reset'); press('Load demo home');
     expect(unchecked()).toBe(before);
+  });
+
+  it('ignores a live reply that arrives after Reset', async () => {
+    let finishLookup!: (response: Response) => void;
+    const delayed = new Promise<Response>(resolve => { finishLookup = resolve; });
+    vi.mocked(fetch).mockImplementation(input => isCpsc(String(input))
+      ? delayed
+      : Promise.resolve(Response.json({ records: [] })));
+
+    await open(); addItem('electric toaster'); press('Check live data');
+    expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+    press('Reset'); addItem('electric toaster');
+    expect(row('electric toaster').getByText('Not checked')).toBeInTheDocument();
+
+    await act(async () => {
+      finishLookup(Response.json([NEW_CPSC('Electric Toasters')]));
+    });
+    expect(within(activeRecalls()).queryByText('electric toaster')).not.toBeInTheDocument();
+    cleanup(); await open();
+    expect(row('electric toaster').getByText('Not checked')).toBeInTheDocument();
   });
 
   it('the older of the two dates is shown', async () => {

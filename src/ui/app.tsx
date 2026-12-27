@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useRef, useState } from 'react';
 import { assessCoverage } from '../../src/core/coverage';
 import { useAppState } from './hooks/use-app-state';
 import { useMatches, matchKey } from './hooks/use-matches';
+import type { LiveResult } from './hooks/use-live-refresh';
 import { HauntedHouse } from './components/house/haunted-house';
 import { DetailPanel } from './components/panels/detail-panel';
 import { ExorcisedList } from './components/panels/exorcised-list';
@@ -17,7 +18,7 @@ import { VehicleForm } from './components/forms/vehicle-form';
 import { CarSeatForm } from './components/forms/car-seat-form';
 import { DEMO_ITEMS, getDemoRoomAssignments } from './lib/demo-data';
 import { topMatchPerItem } from './lib/top-matches';
-import type { RecallMatch, RecallRecord } from '../../src/core/types';
+import type { RecallMatch } from '../../src/core/types';
 import type { Room, RoomAssignment } from './lib/storage';
 
 export default function App() {
@@ -25,6 +26,7 @@ export default function App() {
   const [selectedMatch, setSelectedMatch] = useState<RecallMatch | null>(null);
   const [answeredLive, setAnsweredLive] = useState<ReadonlySet<string>>(new Set());
   const [resetCount, setResetCount] = useState(0);
+  const liveGeneration = useRef(0);
 
   const { all: allMatches, open: openMatches } = useMatches(state.items, records, state.exorcised);
   const matchedItemIds = new Set(allMatches.map(m => m.item.id));
@@ -45,16 +47,12 @@ export default function App() {
     });
   const uncheckedItemIds = uncovered.filter(u => u.coverage !== 'no-match' && u.coverage !== 'product-only').map(u => u.item.id);
 
-  // Listen for live records merged from LiveRefreshButton
-  useEffect(() => {
-    function handleLiveMerge(e: Event) {
-      const { records: found, answeredItemIds } = (e as CustomEvent<{ records: RecallRecord[]; answeredItemIds: string[] }>).detail;
-      mergeRecords(found);
-      setAnsweredLive(prev => new Set([...prev, ...answeredItemIds]));
-    }
-    window.addEventListener('live-records-merged', handleLiveMerge);
-    return () => window.removeEventListener('live-records-merged', handleLiveMerge);
-  }, [mergeRecords]);
+  function handleLiveMerge({ records: found, answeredItemIds }: LiveResult) {
+    // Check the generation captured when the lookup started, even before Reset has re-rendered.
+    if (resetCount !== liveGeneration.current) return;
+    mergeRecords(found);
+    setAnsweredLive(prev => new Set([...prev, ...answeredItemIds]));
+  }
 
   function handleLoadDemo() {
     const demoUserItems = DEMO_ITEMS.map(({ room: _room, ...item }) => item);
@@ -63,8 +61,9 @@ export default function App() {
 
   function handleReset() {
     resetState();
+    liveGeneration.current += 1;
     setAnsweredLive(new Set());
-    setResetCount(n => n + 1);
+    setResetCount(liveGeneration.current);
   }
 
   function handleAddItem(item: Parameters<typeof addItem>[0], room: Room) {
@@ -97,6 +96,7 @@ export default function App() {
           key={resetCount}
           items={state.items}
           liveStatus={state.liveStatus}
+          onMerge={handleLiveMerge}
         />
       </div>
 
