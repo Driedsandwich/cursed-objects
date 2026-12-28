@@ -6,6 +6,7 @@ import { useLiveRefresh, type LiveResult } from '../hooks/use-live-refresh';
 interface LiveRefreshButtonProps {
   items: UserItem[];
   liveStatus: LiveStatus;
+  onMerge: (result: LiveResult) => void;
 }
 
 const STATUS_MESSAGE: Partial<Record<LiveStatus, { text: string; cls: string }>> = {
@@ -15,19 +16,14 @@ const STATUS_MESSAGE: Partial<Record<LiveStatus, { text: string; cls: string }>>
   error:   { text: 'Live update failed. Notices already shown are kept.', cls: 'live-refresh__status--error' },
 };
 
-export function LiveRefreshButton({ items, liveStatus }: LiveRefreshButtonProps) {
+export function LiveRefreshButton({ items, liveStatus, onMerge }: LiveRefreshButtonProps) {
   const { checkLive } = useLiveRefresh();
   const [status, setStatus] = useState<{ value: LiveStatus; notLookedUp: string[] }>({ value: liveStatus, notLookedUp: [] });
 
   const isLoading = status.value === 'loading';
 
-  function handleMerge(result: LiveResult) {
-    // We dispatch a custom event so the app can pick up the merged records
-    window.dispatchEvent(new CustomEvent('live-records-merged', { detail: result }));
-  }
-
   async function handleClick() {
-    await checkLive(items, handleMerge, (value, notLookedUp) => setStatus({ value, notLookedUp }));
+    await checkLive(items, onMerge, (value, notLookedUp) => setStatus({ value, notLookedUp }));
   }
 
   const statusInfo = STATUS_MESSAGE[status.value];
