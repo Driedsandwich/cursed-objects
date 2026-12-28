@@ -463,6 +463,62 @@ describe('what the browser keeps', () => {
     expectUpdatedNotice();
   });
 
+  it('keeps a live model-number match if a newer saved copy later fails to load', async () => {
+    const notice = {
+      ...NEW_CPSC('Travel Toasters'),
+      Products: [{ Name: 'Travel Toasters', Model: 'AC100' }],
+    };
+    const mockFetch = vi.mocked(fetch);
+    const originalFetch = mockFetch.getMockImplementation()!;
+    let savedReply = () => Response.json({ fetchedAt: cpsc.fetchedAt, records: [] });
+    mockFetch.mockImplementation(input => input === './data/cpsc.json'
+      ? Promise.resolve(savedReply())
+      : originalFetch(input));
+    live = () => ({ status: 200, body: fullCpscList(notice) });
+    await open(); addItem('AC100'); press('Check live data');
+    await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
+    expect(within(activeRecalls()).getByText('AC100')).toBeInTheDocument();
+    await waitFor(() => expect(stored().live).toHaveLength(1));
+
+    const kept = stored();
+    const fetchedAt = new Date(Date.parse(kept.liveAt) + 1).toISOString();
+    nhtsaDate = fetchedAt;
+    savedReply = () => Response.json({ fetchedAt, records: [{ ...kept.live[0], modelNumbers: [] }] });
+    cleanup(); await open();
+    expect(within(activeRecalls()).queryByText('AC100')).toBeNull();
+
+    savedReply = () => new Response('', { status: 503 });
+    cleanup(); await open();
+    expect(within(activeRecalls()).getByText('AC100')).toBeInTheDocument();
+  });
+
+  it('does not turn a newer saved title into a stronger product match after a reload', async () => {
+    const notice = { ...NEW_CPSC('Electric Toasters'), Title: 'Acme updates electric toaster recall' };
+    const mockFetch = vi.mocked(fetch);
+    const originalFetch = mockFetch.getMockImplementation()!;
+    let savedReply = () => Response.json({ fetchedAt: cpsc.fetchedAt, records: [] });
+    mockFetch.mockImplementation(input => input === './data/cpsc.json'
+      ? Promise.resolve(savedReply())
+      : originalFetch(input));
+    live = () => ({ status: 200, body: fullCpscList(notice) });
+    const name = 'Acme Travel Toaster';
+    await open(); addItem(name); press('Check live data');
+    await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
+    await waitFor(() => expect(stored().live).toHaveLength(1));
+
+    const kept = stored();
+    const fetchedAt = new Date(Date.parse(kept.liveAt) + 1).toISOString();
+    nhtsaDate = fetchedAt;
+    savedReply = () => Response.json({ fetchedAt, records: [{ ...kept.live[0], title: 'Acme Travel Toaster Recalled' }] });
+    for (let i = 0; i < 2; i++) {
+      cleanup(); await open();
+      fireEvent.click(within(activeRecalls()).getByText(name));
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveTextContent('Acme Travel Toaster Recalled');
+      expect(dialog).toHaveTextContent('Weak signal');
+    }
+  });
+
   it('live notices kept by an earlier version still warn', async () => {
     const found = { ...cpsc.records[0]!, id: '99009', title: 'Acme Recalls Electric Toasters', productNames: ['Electric Toasters'] };
     localStorage.setItem('cursed-objects-v1', JSON.stringify({
