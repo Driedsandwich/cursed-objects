@@ -119,7 +119,7 @@ export default function App() {
 
       <div className="app-forms">
         <AddItemForm onAdd={handleAddItem} />
-        <CsvUpload onAdd={(items, room) => handleAddItems(items, items.map(i => ({ itemId: i.id, room })))} />
+        <CsvUpload resetCount={resetCount} onAdd={(items, room) => handleAddItems(items, items.map(i => ({ itemId: i.id, room })))} />
         <VehicleForm onAdd={handleAddItem} />
         <CarSeatForm onAdd={handleAddItem} />
       </div>

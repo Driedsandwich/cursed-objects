@@ -47,6 +47,135 @@ const row = (name: string) => {
 };
 const activeRecalls = () => screen.getByRole('region', { name: 'Active recalls' });
 
+describe('uploading an order history CSV', () => {
+  const form = () => screen.getByRole('form', { name: 'Upload order history CSV' });
+  const stored = () => JSON.parse(localStorage.getItem('cursed-objects-v1')!);
+  const names = () => stored().items.map((item: { name: string }) => item.name);
+  function upload(csv: string) {
+    fireEvent.change(within(form()).getByLabelText(/CSV file/), {
+      target: { files: [new File([csv], 'orders.csv', { type: 'text/csv' })] },
+    });
+  }
+
+  it('shows both readings before saving a quoted Japanese name with a comma and a line break', async () => {
+    await open();
+    upload('item_name,quantity\r\n"木の椅子, 白\r\n折りたたみ",1');
+    const quoted = await within(form()).findByRole('button', { name: 'Read as 1 item (with quotes)' });
+    expect(within(form()).getByRole('button', { name: 'Read as 2 items (line by line)' })).toBeVisible();
+    expect(within(form()).getAllByRole('listitem').map(li => li.textContent))
+      .toEqual(['木の椅子, 白\n折りたたみ', '木の椅子', '折りたたみ']);
+    expect(names()).toEqual([]);
+    type('Assign room', 'Bedroom');
+    fireEvent.click(quoted);
+    expect(names()).toEqual(['木の椅子, 白\n折りたたみ']);
+    expect(stored().rooms).toEqual([{ itemId: stored().items[0].id, room: 'Bedroom' }]);
+    expect(within(form()).getByRole('status')).toHaveTextContent('Added 1 item(s) from CSV.');
+    expect(within(form()).queryByRole('button', { name: /Read as/ })).toBeNull();
+  });
+
+  it('keeps the two orders when the user chooses line by line for a stray closing quote', async () => {
+    await open();
+    upload('id,item_name,quantity\n1,"infant crib,1\n2,space heater",1');
+    const recovered = await within(form()).findByRole('button', { name: 'Read as 2 items (line by line)' });
+    expect(within(form()).getAllByRole('listitem').map(li => li.textContent))
+      .toEqual(['infant crib,1\n2,space heater', 'infant crib', 'space heater']);
+    expect(names()).toEqual([]);
+    fireEvent.click(recovered);
+    expect(names()).toEqual(['infant crib', 'space heater']);
+  });
+
+  it('asks when the item count is the same but the names differ', async () => {
+    await open();
+    upload('id,item_name,quantity\n1,"木の椅子, 白\n続き",');
+    const quoted = await within(form()).findByRole('button', { name: 'Read as 1 item (with quotes)' });
+    expect(within(form()).getByRole('button', { name: 'Read as 1 item (line by line)' })).toBeVisible();
+    expect(names()).toEqual([]);
+    fireEvent.click(quoted);
+    expect(names()).toEqual(['木の椅子, 白\n続き']);
+  });
+
+  it('registers ordinary quoted fields and recovers an unclosed quote without a choice', async () => {
+    await open();
+    upload('note,item_name\n"a, b\nc, d","Crib, white"\n,"5"" shelf"\n,"two\nlines"\nmissing,');
+    expect(await within(form()).findByRole('status'))
+      .toHaveTextContent('Added 3 item(s) from CSV. 1 row(s) without a name were not added.');
+    expect(names()).toEqual(['Crib, white', '5" shelf', 'two\nlines']);
+    upload('item_name,quantity\n"棚,1\n机,1');
+    expect(await within(form()).findByRole('status')).toHaveTextContent('Added 2 item(s) from CSV.');
+    expect(names()).toEqual(['Crib, white', '5" shelf', 'two\nlines', '棚', '机']);
+    expect(within(form()).queryByRole('button', { name: /Read as/ })).toBeNull();
+  });
+
+  it('does not add a pending CSV after Reset or after selecting another file', async () => {
+    await open();
+    const csv = 'item_name,quantity\n"木の椅子, 白\n折りたたみ",1';
+    upload(csv);
+    await within(form()).findByRole('button', { name: /Read as 1 item/ });
+    press('Reset');
+    expect(within(form()).queryByRole('button', { name: /Read as/ })).toBeNull();
+    expect(names()).toEqual([]);
+    upload(csv);
+    await within(form()).findByRole('button', { name: /Read as 1 item/ });
+    upload('');
+    expect(await within(form()).findByRole('alert')).toHaveTextContent('No items found.');
+    expect(within(form()).queryByRole('button', { name: /Read as/ })).toBeNull();
+    expect(names()).toEqual([]);
+  });
+
+  it('previews every name in a large ambiguous file and saves only the chosen reading', async () => {
+    await open();
+    const rows = Array.from({ length: 300 }, (_, i) => `注文 ${i + 1},1`);
+    upload(['item_name,quantity', '"木の椅子, 白', '折りたたみ",1', ...rows].join('\n'));
+    const quoted = await within(form()).findByRole('button', { name: 'Read as 301 items (with quotes)' });
+    expect(within(form()).getByRole('button', { name: 'Read as 302 items (line by line)' })).toBeVisible();
+    expect(within(form()).getAllByText('注文 300')).toHaveLength(2);
+    expect(names()).toEqual([]);
+    fireEvent.click(quoted);
+    expect(names()).toEqual(['木の椅子, 白\n折りたたみ', ...rows.map(row => row.split(',')[0])]);
+  });
+});
+
+describe('car seat manufacture dates', () => {
+  it('requires the date and keeps a Japanese model and its exact date after reload', async () => {
+    await open();
+    type('Seat model', '星のシート');
+    press('Add car seat');
+    expect(screen.getByText('Manufacture date is required.')).toBeInTheDocument();
+    expect(screen.queryByText('星のシート car seat')).toBeNull();
+    type('Manufacture date', '2024-02-29');
+    press('Add car seat');
+    addSeat();
+    const check = () => {
+      expect(row('星のシート car seat').getByText('2024-02-29')).toBeInTheDocument();
+      expect(row('Example car seat').getByText('2024-05-01')).toBeInTheDocument();
+      expect(row('星のシート car seat').getByText('Not checked')).toBeInTheDocument();
+    };
+    check();
+    const stored = JSON.parse(localStorage.getItem('cursed-objects-v1')!);
+    expect(stored.items.map((item: { manufactureDate: string }) => item.manufactureDate))
+      .toEqual(['2024-02-29', '2024-05-01']);
+    cleanup(); await open();
+    check();
+    press('Check live data');
+    expect(await screen.findByText('Nothing here can be looked up live.')).toBeInTheDocument();
+    expect(calledUrls()).toEqual([]);
+  });
+
+  it('shows a previous version’s seat as not recorded and preserves its saved data', async () => {
+    const seat = { id: 'old-seat', name: '前のシート car seat', category: 'car-seat', model: '前のシート' };
+    localStorage.setItem('cursed-objects-v1', JSON.stringify({
+      items: [seat], rooms: [{ itemId: seat.id, room: 'Nursery' }],
+      exorcised: [], tickedSteps: {}, liveStatus: 'idle',
+    }));
+    await open();
+    expect(row(seat.name).getByText('Manufacture date: Not recorded')).toBeInTheDocument();
+    const stored = JSON.parse(localStorage.getItem('cursed-objects-v1')!);
+    expect(stored.items).toEqual([seat]);
+    addItem('baby car seat');
+    expect(row('baby car seat').getAllByText(/Manufacture date:/)).toHaveLength(1);
+  });
+});
+
 describe('what the page says when it has no notice to show', () => {
   it('car seat: not checked, with the official page', async () => {
     await open(); addSeat();

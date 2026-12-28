@@ -34,24 +34,50 @@ function readRows(text: string, quotes: boolean): string[][] | null {
 const readPlain = (text: string): string[][] =>
   (readRows(text, false) ?? []).map(row => row.map(field => field.replace(/^"|"$/g, '')));
 
-/** The items in the file, and how many rows had no name and were left out. */
-export function readCsv(csvText: string): { items: UserItem[]; skipped: number } {
-  const text = csvText.replace(/\r\n?/g, '\n');
-  const nameColumn = (all: string[][]) => (all[0] ?? []).indexOf('item_name');
-  const quotedRows = readRows(text, true);
-  // A name that holds both a line break and a comma is not a name but the rows a stray quote swallowed.
-  const broken = quotedRows === null || quotedRows.some(row => /\n.*,|,.*\n/s.test(row[nameColumn(quotedRows)] ?? ''));
-  const all = broken ? readPlain(text) : quotedRows;
+/** The items in one reading, and how many rows had no name and were left out. */
+export interface CsvRead {
+  items: UserItem[];
+  skipped: number;
+}
+
+export interface CsvChoices {
+  quoted: CsvRead;
+  recovered: CsvRead;
+}
+
+const nameColumn = (all: string[][]) => (all[0] ?? []).indexOf('item_name');
+
+function itemsFromRows(all: string[][]): CsvRead {
   const itemNameIdx = nameColumn(all);
-  const rows = all.slice(1);
   if (itemNameIdx === -1) return { items: [], skipped: 0 };
 
-  const filled = rows.filter(row => row.some(field => field !== ''));
+  const filled = all.slice(1).filter(row => row.some(field => field !== ''));
   const names = filled.map(row => row[itemNameIdx] ?? '').filter(name => name !== '');
   return {
     items: names.map((name, i) => ({ id: String(i), name, category: 'general' })),
     skipped: filled.length - names.length,
   };
+}
+
+/** Return both readings when the previous line-by-line recovery and the quoted reading disagree. */
+export function previewCsv(csvText: string): CsvRead | CsvChoices {
+  const text = csvText.replace(/\r\n?/g, '\n');
+  const quotedRows = readRows(text, true);
+  if (quotedRows === null) return itemsFromRows(readPlain(text));
+
+  const quoted = itemsFromRows(quotedRows);
+  // A comma and a line break may be literal or come from swallowed rows.
+  // Line-by-line names cannot contain a line break, so the names differ in this case.
+  if (!quoted.items.some(({ name }) => name.includes(',') && name.includes('\n'))) return quoted;
+
+  const recovered = itemsFromRows(readPlain(text));
+  return { quoted, recovered };
+}
+
+/** Keep the default reading for callers that do not present a choice. */
+export function readCsv(csvText: string): CsvRead {
+  const result = previewCsv(csvText);
+  return 'recovered' in result ? result.recovered : result;
 }
 
 export function parseCsv(csvText: string): UserItem[] {

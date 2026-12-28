@@ -539,6 +539,15 @@
   color: var(--accent-spectral);
 }
 
+.csv-upload__names {
+  max-height: 8rem;
+  overflow: auto;
+  list-style: disc inside;
+  font-size: var(--text-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* =====================
    Live refresh button
    ===================== */

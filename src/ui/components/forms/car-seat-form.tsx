@@ -36,6 +36,7 @@ export function CarSeatForm({ onAdd }: CarSeatFormProps) {
       name: `${model.trim()} car seat`,
       category: 'car-seat',
       model: model.trim(),
+      manufactureDate: date,
     };
     onAdd(item, room);
     setModel('');
