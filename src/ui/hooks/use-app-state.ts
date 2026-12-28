@@ -42,10 +42,11 @@ export function useAppState(): UseAppState {
 
   // Live notices are added to the saved ones, never put in their place. For the same notice the
   // later text is shown: a copy saved after the lookup is newer than what the browser kept.
+  const savedIsNewer = (saved?.fetchedAt ?? '') > state.liveAt;
   const records = useMemo(() => {
     const copy = [...(saved?.cpsc ?? []), ...(saved?.nhtsa ?? [])];
-    return (saved?.fetchedAt ?? '') > state.liveAt ? mergeRecordLists(state.live, copy) : mergeRecordLists(copy, state.live);
-  }, [saved, state.live, state.liveAt]);
+    return savedIsNewer ? mergeRecordLists(state.live, copy) : mergeRecordLists(copy, state.live);
+  }, [saved, state.live, savedIsNewer]);
 
   // Of the live notices, store only those an item needs on the next visit: the ones the saved copy
   // lacks, and the ones it holds with other words (CPSC extends a notice under the same number).
@@ -53,6 +54,9 @@ export function useAppState(): UseAppState {
     if (saved === null) return state.live;
     const inSaved = new Map([...saved.cpsc, ...saved.nhtsa].map(r => [recordKey(r), JSON.stringify(r)]));
     const extra = state.live.filter(r => inSaved.get(recordKey(r)) !== JSON.stringify(r));
+    // A newer copy supersedes the live text on this visit. Keep the live matches as a fallback
+    // without turning the newer copy's titles into product names for the next visit.
+    if (savedIsNewer) return [...new Set(matchAll(state.items, extra).map(m => m.recall))];
     const extraKeys = new Set(extra.map(recordKey));
     const candidates = records.filter(r => extraKeys.has(recordKey(r)));
     const matches = new Map(matchAll(state.items, candidates).map(m => [recordKey(m.recall), m.recall]));
@@ -63,7 +67,7 @@ export function useAppState(): UseAppState {
       // The live text must keep its own date and content.
       return r.source === 'cpsc' && match !== r ? mergeRecordLists([match], [r]) : [r];
     });
-  }, [saved, state.live, state.items, records]);
+  }, [saved, state.live, state.items, records, savedIsNewer]);
 
   // Persist on every state change
   useEffect(() => {
