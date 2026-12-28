@@ -42,6 +42,12 @@ The `public/data/` snapshots are committed to the repository (CPSC: 1,534 nurser
 
 If a fetch fails or the command detects incomplete or unreadable data, it reports the problem and exits with an error without changing either snapshot. It writes both new snapshots to temporary files before replacing the saved copies.
 
+### Add belongings
+
+**Upload order history** reads the `item_name` column. A quoted name with both a comma and a line break can also look like several rows joined by a stray quote. When the readings differ, the upload form shows both item counts and name lists. Choose **with quotes** to keep the name together or **line by line** to recover separate rows. Other uploads add items as soon as the file is read, including line-by-line recovery when a quote cannot be parsed. Code using the CSV helpers can call `previewCsv` for the named `quoted` and `recovered` results when the readings differ. `readCsv` and `parseCsv` keep their existing default.
+
+**Add child car seat** requires the manufacture date. The page saves it with the seat in your browser and shows it beside the seat under **What this page did not check**. Older seats added through the form show **Not recorded**. The date is never sent to a recall service.
+
 ### Deploy
 
 ```bash

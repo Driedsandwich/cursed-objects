@@ -12,6 +12,7 @@ export interface UserItem {
   make?:    string;
   model?:   string;
   year?:    number;
+  manufactureDate?: string;
 }
 
 export interface RecallRecord {

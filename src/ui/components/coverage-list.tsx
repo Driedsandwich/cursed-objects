@@ -86,6 +86,11 @@ export function CoverageList({ items }: { items: UncoveredItem[] }) {
               <React.Fragment key={item.id}>
                 {i > 0 && ', '}
                 <span className="coverage__name">{item.name}</span>
+                {item.category === 'car-seat' && (
+                  <> (<span>Manufacture date: {item.manufactureDate
+                    ? <time dateTime={item.manufactureDate}>{item.manufactureDate}</time>
+                    : 'Not recorded'}</span>)</>
+                )}
               </React.Fragment>
             ))}
             <p className="coverage__text">
