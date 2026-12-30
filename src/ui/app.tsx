@@ -54,6 +54,15 @@ export default function App() {
     setAnsweredLive(prev => new Set([...prev, ...answeredItemIds]));
   }
 
+  function handleLiveIncomplete(itemIds: string[]) {
+    if (resetCount !== liveGeneration.current || itemIds.length === 0) return;
+    setAnsweredLive(prev => {
+      const next = new Set(prev);
+      itemIds.forEach(id => next.delete(id));
+      return next;
+    });
+  }
+
   function handleLoadDemo() {
     const demoUserItems = DEMO_ITEMS.map(({ room: _room, ...item }) => item);
     addItems(demoUserItems, getDemoRoomAssignments());
@@ -97,6 +106,7 @@ export default function App() {
           items={state.items}
           liveStatus={state.liveStatus}
           onMerge={handleLiveMerge}
+          onIncomplete={handleLiveIncomplete}
         />
       </div>
 

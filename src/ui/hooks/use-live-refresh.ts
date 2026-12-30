@@ -21,8 +21,7 @@ interface UseLiveRefreshResult {
   checkLive: (
     items: UserItem[],
     onMerge: (result: LiveResult) => void,
-    /** notLookedUp: names of the items whose lookup failed or could not be read in full. */
-    onStatusChange: (status: LiveStatus, notLookedUp: string[]) => void,
+    onStatusChange: (status: LiveStatus, missed: UserItem[]) => void,
   ) => Promise<void>;
 }
 
@@ -104,7 +103,7 @@ export function useLiveRefresh(): UseLiveRefreshResult {
 
     const missed = lookups.flatMap(l => l.items).filter(i => !answered.has(i.id));
     const status = missed.length === 0 ? 'ok' : received ? 'partial' : 'error';
-    onStatusChange(status, missed.map(i => i.name));
+    onStatusChange(status, missed);
   }, []);
 
   return { checkLive };
