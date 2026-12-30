@@ -7,7 +7,8 @@ import nhtsa from '../../public/data/nhtsa.json';
 import { fullCpscList } from '../fixtures/cpsc-list';
 
 type Handler = (url: string) => { status: number; body: unknown } | 'network-error';
-let live: Handler;
+type LiveReply = ReturnType<Handler>;
+let live: (url: string) => LiveReply | Promise<LiveReply>;
 let snapshotOk: (url: string) => boolean;
 let nhtsaDate: string | undefined;
 
@@ -23,7 +24,7 @@ beforeEach(() => {
       const body = url.includes('cpsc') ? cpsc : { ...nhtsa, fetchedAt: nhtsaDate ?? nhtsa.fetchedAt };
       return new Response(ok ? JSON.stringify(body) : '', { status: ok ? 200 : 503 });
     }
-    const r = live(url);
+    const r = await live(url);
     if (r === 'network-error') throw new TypeError('Failed to fetch');
     return new Response(JSON.stringify(r.body), { status: r.status });
   }));
@@ -315,6 +316,58 @@ describe('Check live data never takes a warning away', () => {
     await waitFor(() => expect(liveStatus()).toHaveTextContent('Some live lookups failed'));
     expect(liveStatus()).toHaveTextContent('Not looked up: 2018 Ford F-150.');
     expectKept(before);
+  });
+
+  it('keeps completed coverage visible while a replacement lookup is pending', async () => {
+    const products = { status: 200, body: fullCpscList(NEW_CPSC('Garden Hoses')) };
+    const vehicle = { status: 200, body: { Count: 0, results: [] } };
+    live = url => isCpsc(url) ? products : vehicle;
+    await open(); addItem('electric kettle'); addItem('garden hose'); addVehicle('2021', 'Toyota', 'Corolla');
+    press('Check live data');
+    await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
+
+    let finishVehicle!: (reply: LiveReply) => void;
+    const pending = new Promise<LiveReply>(resolve => { finishVehicle = resolve; });
+    live = url => isCpsc(url) ? products : pending;
+    press('Check live data');
+    expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+    expect(row('electric kettle').getByText('No product notice matched')).toBeInTheDocument();
+    expect(row('garden hose').getByText('Checked as a product only')).toBeInTheDocument();
+    expect(row('2021 Toyota Corolla').getByText('Not confirmed')).toBeInTheDocument();
+
+    finishVehicle(vehicle);
+    await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
+    expect(row('2021 Toyota Corolla').getByText('Not confirmed')).toBeInTheDocument();
+  });
+
+  it('a failed retry keeps live notices but no longer counts products as checked', async () => {
+    live = () => ({ status: 200, body: fullCpscList(NEW_CPSC('Garden Hoses')) });
+    await open(); addItem('electric kettle'); addItem('garden hose'); press('Check live data');
+    await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
+    expect(row('electric kettle').getByText('No product notice matched')).toBeInTheDocument();
+    expect(row('garden hose').getByText('Checked as a product only')).toBeInTheDocument();
+
+    live = () => 'network-error';
+    press('Check live data');
+    await waitFor(() => expect(liveStatus()).toHaveTextContent('Live update failed'));
+    expect(within(activeRecalls()).getByText('garden hose')).toBeInTheDocument();
+    expect(row('electric kettle').getByText('Not checked')).toBeInTheDocument();
+    expect(row('garden hose').getByText('Only partly checked')).toBeInTheDocument();
+    expect(document.querySelector('.summary-bar')).toHaveTextContent('2 items not checked');
+  });
+
+  it('an incomplete retry replaces an earlier empty answer only for the affected vehicle', async () => {
+    live = () => ({ status: 200, body: { Count: 0, results: [] } });
+    await open(); addVehicle('2021', 'Toyota', 'Corolla'); addVehicle('2022', 'Toyota', 'Corolla');
+    press('Check live data');
+    await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
+    expect(row('2021 Toyota Corolla').getByText('Not confirmed')).toBeInTheDocument();
+
+    live = url => ({ status: 200, body: { Count: url.includes('modelYear=2021') ? 1 : 0, results: [] } });
+    press('Check live data');
+    await waitFor(() => expect(liveStatus()).toHaveTextContent('Not looked up: 2021 Toyota Corolla.'));
+    expect(row('2021 Toyota Corolla').getByText('Not checked')).toBeInTheDocument();
+    expect(row('2022 Toyota Corolla').getByText('Not confirmed')).toBeInTheDocument();
   });
 
   it('a truncated CPSC list keeps existing warnings, adds readable notices and names unchecked products', async () => {

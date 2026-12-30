@@ -7,6 +7,7 @@ interface LiveRefreshButtonProps {
   items: UserItem[];
   liveStatus: LiveStatus;
   onMerge: (result: LiveResult) => void;
+  onIncomplete: (itemIds: string[]) => void;
 }
 
 const STATUS_MESSAGE: Partial<Record<LiveStatus, { text: string; cls: string }>> = {
@@ -16,14 +17,17 @@ const STATUS_MESSAGE: Partial<Record<LiveStatus, { text: string; cls: string }>>
   error:   { text: 'Live update failed. Notices already shown are kept.', cls: 'live-refresh__status--error' },
 };
 
-export function LiveRefreshButton({ items, liveStatus, onMerge }: LiveRefreshButtonProps) {
+export function LiveRefreshButton({ items, liveStatus, onMerge, onIncomplete }: LiveRefreshButtonProps) {
   const { checkLive } = useLiveRefresh();
   const [status, setStatus] = useState<{ value: LiveStatus; notLookedUp: string[] }>({ value: liveStatus, notLookedUp: [] });
 
   const isLoading = status.value === 'loading';
 
   async function handleClick() {
-    await checkLive(items, onMerge, (value, notLookedUp) => setStatus({ value, notLookedUp }));
+    await checkLive(items, onMerge, (value, missed) => {
+      onIncomplete(missed.map(item => item.id));
+      setStatus({ value, notLookedUp: missed.map(item => item.name) });
+    });
   }
 
   const statusInfo = STATUS_MESSAGE[status.value];
