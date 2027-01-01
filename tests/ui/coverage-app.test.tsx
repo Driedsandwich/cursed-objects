@@ -545,6 +545,34 @@ describe('what the browser keeps', () => {
     expect(within(activeRecalls()).getByText('AC100')).toBeInTheDocument();
   });
 
+  it('keeps a match on a product name only the newer saved copy lists if that copy later fails to load', async () => {
+    const notice = { ...NEW_CPSC('Travel Toasters'), Title: 'Acme recalls kitchen appliances' };
+    const mockFetch = vi.mocked(fetch);
+    const originalFetch = mockFetch.getMockImplementation()!;
+    let savedReply = () => Response.json({ fetchedAt: cpsc.fetchedAt, records: [] });
+    mockFetch.mockImplementation(input => input === './data/cpsc.json'
+      ? Promise.resolve(savedReply())
+      : originalFetch(input));
+    live = () => ({ status: 200, body: fullCpscList(notice) });
+    await open(); addItem('Travel Toaster'); addItem('Waffle Iron'); press('Check live data');
+    await waitFor(() => expect(liveStatus()).toHaveTextContent('Live data loaded.'));
+    expect(within(activeRecalls()).queryByText('Waffle Iron')).toBeNull();
+    await waitFor(() => expect(stored().live).toHaveLength(1));
+
+    const kept = stored();
+    const fetchedAt = new Date(Date.parse(kept.liveAt) + 1).toISOString();
+    nhtsaDate = fetchedAt;
+    savedReply = () => Response.json({
+      fetchedAt, records: [{ ...kept.live[0], productNames: ['Travel Toasters', 'Waffle Irons'] }],
+    });
+    cleanup(); await open();
+    expect(within(activeRecalls()).getByText('Waffle Iron')).toBeInTheDocument();
+
+    savedReply = () => new Response('', { status: 503 });
+    cleanup(); await open();
+    expect(within(activeRecalls()).getByText('Waffle Iron')).toBeInTheDocument();
+  });
+
   it('does not turn a newer saved title into a stronger product match after a reload', async () => {
     const notice = { ...NEW_CPSC('Electric Toasters'), Title: 'Acme updates electric toaster recall' };
     const mockFetch = vi.mocked(fetch);

@@ -55,8 +55,16 @@ export function useAppState(): UseAppState {
     const inSaved = new Map([...saved.cpsc, ...saved.nhtsa].map(r => [recordKey(r), JSON.stringify(r)]));
     const extra = state.live.filter(r => inSaved.get(recordKey(r)) !== JSON.stringify(r));
     // A newer copy supersedes the live text on this visit. Keep the live matches as a fallback
-    // without turning the newer copy's titles into product names for the next visit.
-    if (savedIsNewer) return [...new Set(matchAll(state.items, extra).map(m => m.recall))];
+    // without turning the newer copy's titles into product names for the next visit. Product names
+    // the newer copy added are kept: an item may match only those.
+    if (savedIsNewer) {
+      const savedNames = new Map(saved.cpsc.map(r => [recordKey(r), r.productNames ?? []]));
+      const named = extra.map(r => {
+        const names = [...new Set([...(r.productNames ?? []), ...(savedNames.get(recordKey(r)) ?? [])])];
+        return names.length === (r.productNames ?? []).length ? r : { ...r, productNames: names };
+      });
+      return [...new Set(matchAll(state.items, named).map(m => m.recall))];
+    }
     const extraKeys = new Set(extra.map(recordKey));
     const candidates = records.filter(r => extraKeys.has(recordKey(r)));
     const matches = new Map(matchAll(state.items, candidates).map(m => [recordKey(m.recall), m.recall]));
